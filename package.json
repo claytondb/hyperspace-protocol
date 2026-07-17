@@ -1,0 +1,20 @@
+{
+  "name": "hyperspace-protocol",
+  "version": "0.1.0",
+  "description": "An open metaverse layer for the web that already exists — world.json + portals. Spec CC0, code MIT.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.js",
+    "verify": "node test/verify.js",
+    "validate": "node test/validate-schema.js"
+  },
+  "devDependencies": {
+    "three": "0.147.0",
+    "ajv": "^8.0.0",
+    "playwright": "^1.40.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/claytondb/hyperspace-protocol"
+  }
+}

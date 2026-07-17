@@ -1,0 +1,21 @@
+{
+  "hyperspace": "0.1",
+  "name": "The Hyperspace Landing",
+  "description": "The project site of the Hyperspace Protocol, as a place. This manifest is the site practicing what it preaches — paste this page's world.json URL into the demo's Atlas drawer to traverse here over a real https fetch.",
+  "card": { "color": "#0d2438" },
+  "generator": { "name": "hyperspace:plaza", "seed": 2026, "params": { "theme": "dusk", "radius": 13 } },
+  "environment": {
+    "sky": { "type": "gradient", "colors": ["#050914", "#122036", "#2f4d74"] },
+    "fog": { "color": "#0d1626", "near": 20, "far": 90 },
+    "light": { "preset": "night" },
+    "stars": true
+  },
+  "spawn": [{ "id": "default", "position": [0, 0, 7], "yaw": 0 }],
+  "portals": [],
+  "branches": { "policy": "solo" },
+  "comfort": { "motion": "calm", "flashing": false },
+  "links": { "flat": "./" },
+  "author": { "name": "the Hyperspace contributors", "url": "https://github.com/claytondb/hyperspace-protocol" },
+  "license": "CC0-1.0",
+  "updated": "2026-07-17"
+}

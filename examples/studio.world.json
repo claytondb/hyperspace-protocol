@@ -1,0 +1,31 @@
+{
+  "hyperspace": "0.1",
+  "name": "Clayton Games — Showfloor",
+  "description": "Playable booths for every released game, and a door to the devlog.",
+  "card": { "image": "/press/card.png", "color": "#12082a" },
+  "scene": { "src": "/worlds/showfloor.glb", "scale": 1 },
+  "generator": { "name": "hyperspace:plaza", "seed": 42, "params": { "theme": "night" } },
+  "environment": {
+    "sky": { "type": "gradient", "colors": ["#050112", "#12082a", "#3b1d5e"] },
+    "fog": { "color": "#12082a", "near": 25, "far": 110 },
+    "light": { "preset": "night" }
+  },
+  "spawn": [
+    { "id": "default", "position": [0, 0, 10], "yaw": 0 },
+    { "id": "stage", "position": [0, 0, -14], "yaw": 0 }
+  ],
+  "portals": [
+    { "id": "devlog", "href": "/blog", "title": "The Devlog (reading room)", "position": [-9, 0, -2], "yaw": 90, "shape": "arch" },
+    { "id": "friend", "href": "https://a-friends-site.example", "title": "A friend's world", "position": [9, 0, -2], "yaw": -90, "shape": "ring" }
+  ],
+  "panels": [
+    { "id": "wishlist", "src": "/press", "title": "Press kit", "position": [3.5, 1.6, -7], "yaw": -20, "size": [1.4, 1.0] }
+  ],
+  "branches": { "policy": "open", "capacity": 24 },
+  "presence": { "providers": [ { "type": "webrtc-mesh", "signal": "wss://relay.example.com", "max": 16 } ] },
+  "comfort": { "motion": "calm", "flashing": false },
+  "links": { "flat": "/" },
+  "author": { "name": "Clayton Games", "url": "https://example.com" },
+  "license": "CC-BY-4.0",
+  "updated": "2026-07-17"
+}

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hypertext → Hyperspace: a metaverse layer for the web that already exists</title>
+<meta name="description" content="An open, free protocol draft (CC0/MIT) that lets any website declare a 3D world, turns links into portals, and treats the metaverse as a layer over the existing internet — grounded in July 2026 research.">
+<style>
+  :root {
+    --ink: #1c2333; --soft: #5a6780; --faint: #93a0ba;
+    --bg: #fbfbf9; --card: #ffffff; --line: #e5e7ee;
+    --acc: #0d7ea8; --acc2: #6a4fd0; --warm: #b4560f;
+    --code-bg: #10141f; --code-ink: #cfe3ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.72 system-ui, -apple-system, "Segoe UI", Georgia, serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 730px; margin: 0 auto; padding: 40px 22px 90px; }
+  header.hero { padding: 46px 0 8px; }
+  .kicker { font-size: 13px; letter-spacing: 2.4px; text-transform: uppercase; color: var(--acc); font-weight: 700; }
+  h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.14; margin: 12px 0 14px; letter-spacing: -0.5px; }
+  .sub { font-size: 19px; color: var(--soft); line-height: 1.6; margin: 0 0 18px; }
+  .meta { font-size: 13px; color: var(--faint); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 2px; margin: 22px 0 8px; }
+  h2 { font-size: 25px; margin: 54px 0 10px; letter-spacing: -0.3px; }
+  h2 .no { color: var(--faint); font-weight: 600; margin-right: 10px; font-variant-numeric: tabular-nums; }
+  h3 { font-size: 18.5px; margin: 30px 0 6px; }
+  p { margin: 13px 0; }
+  a { color: var(--acc); text-decoration: none; border-bottom: 1px solid #bcd9e6; }
+  sup a { border: 0; font-weight: 600; font-size: 11.5px; padding: 0 1px; }
+  .pull {
+    margin: 26px 0; padding: 18px 22px; border-left: 4px solid var(--acc);
+    background: #eef6f9; border-radius: 0 12px 12px 0; font-size: 18.5px; line-height: 1.6;
+  }
+  .pull.warm { border-color: var(--warm); background: #faf2e8; }
+  .pull.violet { border-color: var(--acc2); background: #f2effb; }
+  figure { margin: 26px 0; }
+  figure img { width: 100%; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  figcaption { font-size: 13px; color: var(--faint); margin-top: 8px; line-height: 1.5; }
+  pre {
+    background: var(--code-bg); color: var(--code-ink); border-radius: 12px;
+    padding: 18px 18px; overflow-x: auto; font: 13.2px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; background: #eef0f5; padding: 1px 6px; border-radius: 6px; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 14.2px; line-height: 1.5; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--soft); border-bottom: 2px solid var(--ink); padding: 8px 10px 6px; }
+  td { border-bottom: 1px solid var(--line); padding: 9px 10px; vertical-align: top; }
+  td:first-child { font-weight: 600; }
+  .ok { color: #0c7a43; font-weight: 700; } .no2 { color: #b3261e; font-weight: 700; } .part { color: #9a6b00; font-weight: 700; }
+  .svgwrap { margin: 28px 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 14px 8px; }
+  .srcs { font-size: 13.5px; line-height: 1.75; color: var(--soft); }
+  .srcs li { margin: 3px 0; }
+  .foot { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--faint); }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: #e8f3f8; color: var(--acc); margin-right: 6px; }
+  blockquote { margin: 20px 8px; padding-left: 16px; border-left: 3px solid var(--line); color: var(--soft); font-style: italic; }
+</style>
+</head>
+<body>
+<main>
+
+<header class="hero">
+  <div class="kicker">A working draft for an open spatial web · July 2026</div>
+  <h1>Hypertext&nbsp;→&nbsp;Hyperspace</h1>
+  <p class="sub">Hypertext gave every document an address. Hyperspace gives every address a <em>place</em>. This is a research-grounded plan — protocol, toolkit, and working demo — for a metaverse that coexists with the entire internet instead of trying to replace it.</p>
+  <div class="meta">
+    <span class="tag">Spec CC0</span><span class="tag">Code MIT</span><span class="tag">No tokens · no registry · no owner</span><br>
+    Draft 0.1 · prepared for David Clayton · ships with <code>SPEC.md</code>, <code>world.schema.json</code>, <code>hyperspace.js</code>, and a playable 4-world demo in one HTML file.
+  </div>
+</header>
+
+<h2><span class="no">1</span>The diagnosis: the metaverse died of architecture, not of boredom</h2>
+
+<p>Mid-2026 is a strange, clarifying moment to be writing this. In March, Meta announced the shutdown of Horizon Worlds' VR version — the flagship of an ~$80&nbsp;billion bet — with the service ending June&nbsp;15.<sup><a href="#s1">1</a>,<a href="#s2">2</a></sup> Ready Player Me, the closest thing the industry had to a portable avatar layer, was acquired by Netflix in December and switched off six weeks later, stranding roughly 8,000 integrated apps.<sup><a href="#s3">3</a></sup> Spatial.io is discontinuing its creator platform this month; worlds that nobody downloads get deleted.<sup><a href="#s4">4</a></sup> Decentraland and Sandbox land — the "scarce digital real estate" thesis — sits 89–95% below peak.<sup><a href="#s5">5</a></sup> The tech press has written the obituary: "Well, there goes the metaverse."<sup><a href="#s6">6</a></sup></p>
+
+<p>And yet. VRChat set an all-time concurrency record on New Year's Day 2026.<sup><a href="#s7">7</a></sup> Roblox reports 132 million daily users and paid creators over a billion dollars last year; Fortnite's creator islands crossed a billion in cumulative payouts.<sup><a href="#s8">8</a>,<a href="#s9">9</a></sup> People demonstrably want shared virtual places. What died was not the desire — it was a specific architecture: <strong>the metaverse as a destination owned by a company.</strong></p>
+
+<p>Look at what every casualty had in common. Horizon Worlds lived in an app store, not at URLs — no links in, no links out, no search engines indexing it. Ready Player Me was a centralized service other businesses had to trust; one acquisition killed a whole interop layer. Land-based metaverses imported artificial scarcity into a medium whose superpower is abundance. None of them could be <em>linked to</em>, so none of them could benefit from the web's compounding network effects. Every one was a walled garden, and gardens die with their walls.<sup><a href="#s10">10</a></sup></p>
+
+<p>This has happened before, and the postmortem is well documented. VRML — 1994's "VR equivalent of HTML" — shipped over 25 million bundled viewers and still died: authoring required 3D artists who didn't exist in web-dev numbers, plugins added friction, dial-up couldn't carry it, and there was no reason for site number one to publish a world when nobody was visiting worlds.<sup><a href="#s11">11</a>,<a href="#s12">12</a></sup> Its co-creator Tony Parisi's own retrospective lesson: kill install friction, and let ordinary web developers author the content.<sup><a href="#s12">12</a></sup> Philip Rosedale, whose Second Life is still quietly running at a 20-year plateau, says the platforms keep chasing meetings and concerts when what retains people is "unusual creativity."<sup><a href="#s13">13</a></sup></p>
+
+<div class="pull">The web is the only virtual world that ever reached everyone, and it won by being a <em>layer over things that already existed</em> — one file format, one link mechanism, viewers already on every machine. The metaverse will work the same way or it won't work.</div>
+
+<h2><span class="no">2</span>What history says actually makes a web layer stick</h2>
+
+<p>There is a repeatable playbook, visible across thirty years of formats that conquered the web without anyone's permission. robots.txt: one static text file, useful to the very first site that adopted it because the consumer (crawlers) already existed — it ran the web for 28 years before it was even formally standardized.<sup><a href="#s14">14</a></sup> Favicons: one file, zero configuration, instant visible payoff. Open Graph tags: four copy-pasted meta lines that one dominant consumer (Facebook) instantly rewarded with prettier links and more clicks — now present on roughly 60% of all webpages, the most successful optional layer ever shipped.<sup><a href="#s15">15</a></sup> Responsive design: no plugin, no new format, just existing CSS used progressively — then Google's 2015 "Mobilegeddon" ranking change made adoption economically mandatory overnight.<sup><a href="#s16">16</a></sup> HTTPS: stuck at ~58% until a free certificate authority with automated tooling removed both cost and toil; 81% within three years.<sup><a href="#s17">17</a></sup></p>
+
+<p>And the anti-patterns: RSS died of fork politics and dependence on a single reader; PWAs stalled when one platform withheld the payoff; every "open metaverse" service (Hubs-as-a-service, Third Room, Webaverse, RPM) died when its patron company lost interest, while their self-hostable remnants survive.<sup><a href="#s18">18</a>,<a href="#s19">19</a></sup></p>
+
+<p>Distilled, the playbook that Hyperspace is built on: value at N=1 (one site benefits with zero network effects); one static file with no server changes; the viewer must already be installed — which in 2026 means the browser on five billion phones, not the headset on tens of millions of heads;<sup><a href="#s20">20</a></sup> the format must be crawlable so search and social can manufacture the incentive; progressive enhancement, never replacement; a tiny core vocabulary frozen early, with everything else as extensions; and no company, token, or registry anywhere load-bearing.</p>
+
+<h2><span class="no">3</span>The design: one file, four ideas</h2>
+
+<p>Hyperspace is deliberately small. A website joins the metaverse by serving one static JSON file and, optionally, one link tag — the favicon economics:</p>
+
+<pre><code>&lt;link rel="world" href="/world.json"&gt;     (or /.well-known/world.json for the whole origin)
+
+{ "hyperspace": "0.1", "name": "David's Studio" }</code></pre>
+
+<p>That two-member manifest is already valid: browsers render it as a generated plaza carrying the site's existing Open Graph card. From there it grows declaratively — a glTF scene if you have one, a generator if you don't, portals, spawn points, sky, panels, instancing policy — all data, no code, safe to fetch from strangers, cheap to index, impossible to weaponize. The full vocabulary fits on two pages of <code>SPEC.md</code> and freezes at 1.0.</p>
+
+<div class="svgwrap">
+<svg viewBox="0 0 680 300" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" role="img" aria-label="Hyperspace layer diagram">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#5a6780"/>
+    </marker>
+  </defs>
+  <!-- existing web -->
+  <rect x="20" y="218" width="640" height="58" rx="10" fill="#eef0f5" stroke="#d6dae6"/>
+  <text x="40" y="242" font-size="14" font-weight="700" fill="#1c2333">The existing web (unchanged)</text>
+  <text x="40" y="261" font-size="12.5" fill="#5a6780">HTML pages · URLs &amp; links · HTTP · Open Graph · robots.txt · sitemaps · search engines</text>
+  <!-- hyperspace layer -->
+  <rect x="20" y="128" width="640" height="74" rx="10" fill="#e8f3f8" stroke="#9fcbdd"/>
+  <text x="40" y="152" font-size="14" font-weight="700" fill="#0d7ea8">The Hyperspace layer (one static file per site)</text>
+  <text x="40" y="171" font-size="12.5" fill="#3d6a7e">world.json manifests · portals = links with a pose · cards = 2D boundary · branches = instances</text>
+  <text x="40" y="189" font-size="12.5" fill="#3d6a7e">generators turn plain HTML into rooms · glTF scenes &amp; VRM avatars where authored</text>
+  <!-- user agents -->
+  <rect x="20" y="24" width="640" height="88" rx="10" fill="#f2effb" stroke="#c7bdea"/>
+  <text x="40" y="48" font-size="14" font-weight="700" fill="#6a4fd0">Any user agent, at its own level</text>
+  <text x="40" y="67" font-size="12.5" fill="#54487e">L1 a chat app shows the card · L2 a phone browser walks the world in a canvas</text>
+  <text x="40" y="85" font-size="12.5" fill="#54487e">L3 a headset browser goes immersive (WebXR) · L4 presence providers make it multiplayer</text>
+  <path d="M 340 202 L 340 218" stroke="#5a6780" stroke-width="1.6" marker-end="url(#arr)"/>
+  <path d="M 340 112 L 340 128" stroke="#5a6780" stroke-width="1.6" marker-end="url(#arr)"/>
+</svg>
+</div>
+
+<p>Four ideas carry the whole thing.</p>
+
+<p><strong>Portals are links.</strong> A portal is a hyperlink with a position — walking through it is the same act as clicking it, with the same history, back button, and bookmarks. Trust chrome is mandatory: every portal displays its destination origin, and no world may move your camera without a traversal gesture, which closes the spatial phishing class at the spec level. Deep links address positions inside worlds through URL fragments (<code>#pos=4,0,-2&amp;yaw=90</code>), a lineage borrowed with credit from the XR Fragments draft.<sup><a href="#s21">21</a></sup></p>
+
+<p><strong>Generators make the whole web eligible.</strong> VRML proved you can't staff a metaverse with 3D artists. So the spec's most important scene format isn't a scene at all: a <em>generator</em> is a named, deterministic procedure that builds a world from the page's own semantics. <code>hyperspace:reading-room</code> parses any article's HTML — headings become wall panels in reading order, figures get framed, links become labeled doors. Semantic HTML has been a floor plan all along; the demo's Reading Room is built live from a real article by exactly this pipeline. A site with no 3D budget gets a dignified world for free; a site with ambition ships glTF.</p>
+
+<p><strong>Cards keep the metaverse indexable.</strong> Every world must project to 2D — name, description, image — so search engines, chat apps, and flat browsers see into the spatial web without rendering it. This is the Open Graph flywheel aimed at worlds: the day one significant consumer displays cards and counts portal links, every site on earth has a reason to add the file. It also means the metaverse gets PageRank-able topology — portals form a link graph — and anyone can crawl an <em>Atlas</em>; the spec defines no registry, and an index you must pay to join is simply not the Atlas.</p>
+
+<p><strong>Branches abolish both crowding and scarcity.</strong> A URL names a world, not a room. Runtimes spawn as many concurrent <em>branches</em> as demand requires; travelers sharing an <em>entanglement token</em> (an opaque secret in <code>#branch=…</code>) always resolve to the same one — sharing a link is the invitation. Capacity limits stop meaning "the metaverse is full" and start meaning "you got a fresh branch." There is no land, no plot map, no artificial scarcity to speculate on; address space expands like the universe. That is a design refusal written directly against the land-crash evidence.<sup><a href="#s5">5</a></sup></p>
+
+<h2><span class="no">4</span>The physics, used honestly</h2>
+
+<p>You asked whether frontier physics could inform this, and it turned out to be more than decoration — several structures from physics are exact solutions to protocol problems, and borrowing their names makes the spec teachable:</p>
+
+<table>
+  <tr><th>Hyperspace term</th><th>Physics source</th><th>What it solves</th></tr>
+  <tr><td>Atlas &amp; charts</td><td>Differential geometry — a manifold has no global coordinates, only overlapping local charts</td><td>No world-coordinate system, no land registry; worlds are local charts stitched by portals. The "one global map" instinct is what created land speculation.</td></tr>
+  <tr><td>Portal</td><td>Traversable wormhole — two mouths, zero distance</td><td>Adjacency without geometry: any place can neighbor any place, which is just what a hyperlink always was.</td></tr>
+  <tr><td>Branch</td><td>Everett's many-worlds — identical content, decohered histories</td><td>Instancing semantics: same world, independent state, unlimited copies.</td></tr>
+  <tr><td>Entanglement token</td><td>Correlated states resolve identically when measured</td><td>Party invites: same token ⇒ same branch, wherever and whenever you enter.</td></tr>
+  <tr><td>Card</td><td>Holographic principle — a volume's information encoded on its boundary</td><td>Every 3D world fully summarized on its 2D surface, keeping the metaverse searchable from flatland.</td></tr>
+  <tr><td>Causal patch</td><td>Light cones bound what an observer can be affected by</td><td>Interest management: full-fidelity sync only near you; the demo's Observatory makes it a toggle you can walk on.</td></tr>
+  <tr><td>Observation collapse</td><td>Unobserved systems remain in superposition</td><td>Lazy loading with dignity: distant content is impostor haze until approached.</td></tr>
+  <tr><td>Expansion</td><td>The universe grows without center or edge</td><td>The anti-scarcity clause: there is always more space, so space is never for sale.</td></tr>
+</table>
+
+<h2><span class="no">5</span>Why 2026 is finally the right year</h2>
+
+<p>Every building block this needs already shipped, most of it in the last eighteen months. WebXR reached Candidate Recommendation Draft in June;<sup><a href="#s22">22</a></sup> WebGPU is now in all major browser engines;<sup><a href="#s23">23</a></sup> glTF is the ISO-standard delivery format with ratified compression, near-final interactivity graphs, and Gaussian splats at release-candidate;<sup><a href="#s24">24</a></sup> VRM avatars are being standardized through Khronos itself.<sup><a href="#s25">25</a></sup> And crucially, the standards world is independently converging on this exact architecture: the Metaverse Standards Forum's <em>Web of Worlds</em> whitepaper (June&nbsp;2, 2026) argues for worlds as URI-addressable web endpoints, and its new open-source "Sneeze" browser engine follows two weeks later.<sup><a href="#s26">26</a>,<a href="#s27">27</a></sup> Hyperspace is positioned as the minimal publisher-side on-ramp to that same future — the two-line file a WordPress plugin can emit — and the spec commits to harmonizing with the MSF work and contributing the draft, CC0, to the open venues.</p>
+
+<table>
+  <tr><th>Where people are, July 2026</th><th>WebXR VR</th><th>Hands</th><th>Notes</th></tr>
+  <tr><td>Meta Quest Browser</td><td class="ok">yes</td><td class="ok">yes</td><td>Fullest implementation; passthrough AR, anchors, layers<sup><a href="#s28">28</a></sup></td></tr>
+  <tr><td>Apple visionOS Safari</td><td class="ok">yes</td><td class="part">gaze+pinch</td><td>On by default since visionOS 2; <code>&lt;model&gt;</code> element shipped in visionOS 26<sup><a href="#s29">29</a>,<a href="#s30">30</a></sup></td></tr>
+  <tr><td>Chrome on Android XR (Galaxy XR)</td><td class="ok">yes</td><td class="ok">yes</td><td>Launched Oct 2025 with strong WebXR support<sup><a href="#s31">31</a></sup></td></tr>
+  <tr><td>Wolvic / PICO browsers</td><td class="ok">yes</td><td class="part">varies</td><td>Open-source Wolvic actively maintained<sup><a href="#s32">32</a></sup></td></tr>
+  <tr><td>Desktop Chrome / Edge</td><td class="ok">yes</td><td>—</td><td>Via OpenXR; flat L2 mode everywhere regardless</td></tr>
+  <tr><td>Firefox · Safari (Mac/iOS)</td><td class="no2">no</td><td>—</td><td>This is why L2 flat mode is mandatory: phones are the metaverse's front door</td></tr>
+</table>
+
+<p>The hardware honesty matters too: headset shipments <em>declined</em> 14–16% year-over-year, Vision Pro sold roughly 45,000 units in Q4, and Meta is pivoting to smart glasses.<sup><a href="#s20">20</a>,<a href="#s33">33</a></sup> A protocol that requires a headset is a protocol that requires a market that doesn't exist yet. Hyperspace is phone-first with headsets as the upgrade — which is exactly how the web treated broadband, color screens, and GPUs.</p>
+
+<h2><span class="no">6</span>What got built (and verified) today</h2>
+
+<figure>
+  <img src="{{IMG_ATRIUM}}" alt="The Hyperspace Atrium: a night court with an obelisk, four glowing portal rings, ghost travelers, and a HUD address chip">
+  <figcaption>The Atrium — hub world of the demo. Four wormhole portals with mandatory origin labels, pseudonymous ghost travelers, and the address chip (trust UI) up top. This is one self-contained HTML file running the open-source viewer.</figcaption>
+</figure>
+
+<p>The starter kit in your hands contains a complete vertical slice of the protocol, all of it exercised by an automated headless test suite (14 checks, all passing, zero console errors):</p>
+
+<p><strong><code>SPEC.md</code></strong> — the Working Draft: discovery, manifest vocabulary, portals and trust rules, branches, presence, security/privacy/accessibility requirements, conformance ladder, prior-art mapping, and the physics lexicon. <strong><code>world.schema.json</code></strong> — machine-validatable JSON Schema (the kit's example manifests validate against it). <strong><code>hyperspace.js</code></strong> — the MIT reference viewer: ~1,200 lines of dependency-light three.js that any site can drop in; it discovers <code>&lt;link rel="world"&gt;</code>, renders manifests and glTF scenes, runs the three core generators, handles portals with fade traversal and history, speaks touch, mouse/keyboard, and WebXR with thumbstick locomotion and snap turn, and exposes the whole thing as a small API.</p>
+
+<p><strong>The demo</strong> — <code>hyperspace-demo.html</code>, four linked worlds in one 800&nbsp;KB file with no external dependencies: the <em>Atrium</em> (hub, ghosts, a live embedded flat website where the environment permits); the <em>Flatland Gallery</em> (how 2D pages appear in space, plus the Atlas table and an honest wall about browser security); the <em>Causal Patch Observatory</em> (walk-on branch pads that hop many-worlds instances, the causal-patch LOD toggle, a holographic card exhibit, and an orrery); and the <em>Reading Room</em>, generated at runtime from a real HTML article by the same parser any spatial browser would use. One of the portals fetches its destination world over an actual URL at traversal time — the full network pipeline, demonstrated inside a single file.</p>
+
+<figure>
+  <img src="{{IMG_OBS}}" alt="The Causal Patch Observatory: orrery with orbit rings, two portal rings, plaques, and branch pads under a starfield">
+  <figcaption>The Observatory: many-worlds branch pads (right), wormhole portals with origin chips, and physics plaques that double as protocol documentation.</figcaption>
+</figure>
+
+<figure>
+  <img src="{{IMG_READ}}" alt="The Reading Room: a warm circular room with a title frieze, section panels on the walls and reading lamps">
+  <figcaption>The Reading Room — built live from an HTML article by the <code>hyperspace:reading-room</code> generator. Headings become panels, links become doors. Any blog post can be this, with zero 3D authoring.</figcaption>
+</figure>
+
+<h3>Trying it</h3>
+<p>On a phone or laptop, just open the file: left half of the screen (or WASD) walks, dragging looks, glowing rings traverse. On a Quest or any WebXR headset, the file needs to be served over https — put it on GitHub Pages, Neocities, or any static host, open that URL in the headset's browser, and press <em>Enter VR</em>. (WebXR requires a secure origin; that's the only reason a plain file won't do.) The <em>◈ Worlds</em> drawer is the pocket Atlas — it can also load any <code>world.json</code> URL you paste.</p>
+
+<h2><span class="no">7</span>The adoption ladder</h2>
+
+<p>Each phase is independently useful, none requires permission, and every one is copied from a move that already worked once. <strong>Phase 0, the polyfill</strong> (this kit): any site adds the file and a script tag and is walkable in every 2026 browser — value at N=1, viewer pre-installed on five billion devices. <strong>Phase 1, the toolmakers:</strong> plugins for WordPress, Squarespace, itch.io, and static-site generators emit manifests automatically — favicon economics, millions of worlds from a handful of integrations. <strong>Phase 2, the Atlas:</strong> open crawlers index cards and portal graphs; the first search or social product to render a "Worlds" tab manufactures the incentive for everyone (the Mobilegeddon move). <strong>Phase 3, the browsers:</strong> VR browsers add native <code>rel="world"</code> handling — an "Enter" button in the URL bar — and browser-owned panels complete the 2D-in-3D contract; flat browsers ship a spatial reader mode. <strong>Phase 4, together:</strong> presence bindings (WebRTC mesh, Matrix, WebTransport) standardize, and the web is multiplayer where it wants to be and solitary where it doesn't.</p>
+
+<div class="pull violet">There is no moat, and that is the moat. Anyone can implement it, fork it, index it, or sell services on top of it — which is precisely why it can win where every owned metaverse lost.</div>
+
+<h2><span class="no">8</span>Objections, answered</h2>
+
+<p><em>Isn't this just VRML again?</em> VRML demanded a parallel content universe from authors who didn't exist, viewed through plugins nobody had. Hyperspace generates worlds from content that already exists, viewed in browsers everyone already has. The failure mode was the delivery mechanics, not the dream.<sup><a href="#s11">11</a></sup></p>
+
+<p><em>Why glTF and not USD?</em> Delivery versus authoring. OpenUSD (Core Spec 1.0, Dec 2025) is winning interchange and simulation; glTF is the ISO royalty-free runtime format every web engine loads today.<sup><a href="#s34">34</a>,<a href="#s24">24</a></sup> Author in USD, deliver glTF — the spec says so explicitly.</p>
+
+<p><em>Why JSON instead of new HTML tags?</em> A separate file is discoverable by crawlers without rendering, cacheable, servable by any static host, attachable to non-HTML resources through a header, and — critically — adoptable by pasting one file, which is the single strongest predictor of web-layer success (§2).</p>
+
+<p><em>Why no blockchain?</em> Because scarcity is the failure mode, not the feature; the evidence is nine-figure losses on virtual land.<sup><a href="#s5">5</a></sup> Identity and payments remain pluggable extensions for those who want them; nothing in the core requires them.</p>
+
+<p><em>Doesn't MSF's Web of Worlds make this redundant?</em> It makes it timely. WoW is the full-stack architecture conversation among vendors; Hyperspace is the publisher-side minimal profile — the on-ramp a solo developer can adopt this afternoon. The draft commits to harmonizing vocabulary and contributing to those venues rather than competing with them.<sup><a href="#s26">26</a></sup></p>
+
+<p><em>What's genuinely hard and unsolved?</em> Two things, named honestly in the spec. Live cross-origin webpages as in-world textures are impossible from page JavaScript by security design — only browser vendors can complete that (it's Phase 3's ask, and the demo shows the honest fallback). And presence at scale needs real servers; the spec keeps that layer pluggable so no single provider can ever become the next Ready Player Me.<sup><a href="#s3">3</a></sup></p>
+
+<h2><span class="no">9</span>Governance, or the art of refusing things</h2>
+
+<p>The spec text is CC0 — public domain, forkable without asking. The reference code is MIT. The draft is written to be contributed to the W3C Immersive Web Community Group and the MSF 3D Web Interoperability WG. And Appendix C of the spec is a list of refusals: no coin, no chain, no land sale, no registry, no required account, no flagship app, no owner. Every item on that list was load-bearing in some prior failure. The protocol's only asset is that nobody — including its authors — can capture it.</p>
+
+<blockquote>"Hypertext gave us pages. Hyperspace gives us places. The rest is just world.json."</blockquote>
+
+<h2><span class="no">10</span>Sources</h2>
+<ol class="srcs">
+  <li id="s1">CNBC — Meta is shutting down VR Horizon Worlds (Mar 18, 2026): cnbc.com/2026/03/18/meta-horizon-worlds-metaverse-vr.html</li>
+  <li id="s2">CNBC — Reality Labs Q4-2025 loss $6.02B (Jan 28, 2026), cumulative ≈$80B: cnbc.com/2026/01/28/metas-reality-labs-posts-6point02-billion-loss-in-fourth-quarter.html</li>
+  <li id="s3">R. Schultz — Netflix acquires Ready Player Me; service shut down Jan 31, 2026: ryanschultz.com/2025/12/22/…; genies.com/blog/ready-player-me-discontinued-alternatives</li>
+  <li id="s4">UploadVR — Spatial is discontinuing its creator platform in July 2026: uploadvr.com/spatial-is-discontinuing-its-creator-platform-in-july/</li>
+  <li id="s5">CryptoSlate — Metaverse land values capitulate; Sandbox −95%, Decentraland −89% (Mar 19, 2026): cryptoslate.com/rip-metaverse-land-values-capitulate…</li>
+  <li id="s6">TechCrunch — "Well, there goes the metaverse" (Jan 19, 2026): techcrunch.com/2026/01/19/well-there-goes-the-metaverse/</li>
+  <li id="s7">UploadVR — VRChat all-time concurrency record ~149K (Jan 2026): uploadvr.com/vrchat-nye-user-record/</li>
+  <li id="s8">Roblox Q1-2026 shareholder letter — 132M DAU; 2025 creator payouts >$1B: sqmagazine.co.uk/roblox-statistics/; about.roblox.com/newsroom (Apr 2026)</li>
+  <li id="s9">Tubefilter — Epic passes $1B cumulative UEFN island payouts (Jun 17, 2026): tubefilter.com/2026/06/17/epic-games-unreal-editor-for-fortnite-creator-payouts/</li>
+  <li id="s10">J. Radoff — Metaverse Interoperability: Challenges (2022); R. Zuckerberg on walled gardens (CNBC, 2022): medium.com/building-the-metaverse/…; cnbc.com/2022/08/18/…</li>
+  <li id="s11">How-To Geek — Remembering VRML: The Metaverse of 1995: howtogeek.com/778554/; ClickZ — The Rise and Fall of VRML (2000)</li>
+  <li id="s12">UploadVR — Tony Parisi on co-creating VRML (retrospective lessons): uploadvr.com/flashback-tony-parisi…</li>
+  <li id="s13">Skarred Ghost — Philip Rosedale interview (Jun 2025): skarredghost.com/2025/06/19/philip-rosedale-quick-interview/</li>
+  <li id="s14">RFC 9309 (2022), robots.txt history: datatracker.ietf.org/doc/html/rfc9309</li>
+  <li id="s15">Web Almanac 2024, structured data — OG on ~59–64% of pages: almanac.httparchive.org/en/2024/structured-data</li>
+  <li id="s16">A List Apart — Responsive Web Design (2010); "Mobilegeddon" ranking update (Apr 21, 2015)</li>
+  <li id="s17">Let's Encrypt — One Billion Certificates (Feb 2020), HTTPS 58%→81%: letsencrypt.org/2020/02/27/one-billion-certs</li>
+  <li id="s18">Two-Bit History — The Rise and Demise of RSS (2018): twobithistory.org/2018/09/16/the-rise-and-demise-of-rss.html</li>
+  <li id="s19">Mozilla — End of support for Hubs (May 2024); hubsfoundation.org; Third Room paused (Matrix, Jul 2023); JanusWeb v1.7.2 (May 2026): github.com/jbaicoianu/janusweb</li>
+  <li id="s20">Forbes — Quest shipments −16% YoY, IDC (Jan 5, 2026): forbes.com/sites/andrewwilliams/2026/01/05/…</li>
+  <li id="s21">XR Fragments draft (L. van Kammen, 2023; archived 2025): xrfragment.org/doc/RFC_XR_Fragments.html</li>
+  <li id="s22">W3C — WebXR Device API, Candidate Recommendation Draft (Jun 9, 2026): w3.org/TR/webxr/</li>
+  <li id="s23">web.dev — WebGPU now supported in all major browser engines (Nov 2025): web.dev/blog/webgpu-supported-major-browsers</li>
+  <li id="s24">Khronos — glTF interactivity extensions approach finalization (May 2025); KHR_gaussian_splatting RC: khronos.org/blog/…; github.com/KhronosGroup/glTF</li>
+  <li id="s25">Khronos × VRM Consortium collaboration (Oct 24, 2024): khronos.org/news/press/…vrm-3d-avatar-file-format</li>
+  <li id="s26">Metaverse Standards Forum — Web of Worlds whitepaper (Jun 2, 2026): metaverse-standards.org/news/blog/announcing-the-web-of-worlds-whitepaper…</li>
+  <li id="s27">MSF — "Sneeze," first open metaverse browser engine, Apache-2.0 (Jun 15, 2026): metaverse-standards.org/news/press-releases/…sneeze…</li>
+  <li id="s28">Meta Quest Browser release notes (v146, 2026): developers.meta.com/horizon/documentation/web/browser-release-notes/</li>
+  <li id="s29">UploadVR — visionOS 2 enables WebXR by default (2024): uploadvr.com/visionos-2-apple-vision-pro-webxr/</li>
+  <li id="s30">WebKit — The HTML model element in Apple Vision Pro (visionOS 26, 2025): webkit.org/blog/17118/</li>
+  <li id="s31">Android Developers — WebXR on Android XR: developer.android.com/develop/xr/web; Google — Samsung Galaxy XR launch (Oct 2025)</li>
+  <li id="s32">Igalia — Wolvic releases: github.com/Igalia/wolvic/releases</li>
+  <li id="s33">9to5Mac — Vision Pro ≈45K units in Q4 2025, IDC (Jan 2, 2026): 9to5mac.com/2026/01/02/…</li>
+  <li id="s34">AOUSD — OpenUSD Core Specification 1.0 (Dec 17, 2025): aousd.org/news/core-spec-announcement/</li>
+</ol>
+
+<div class="foot">
+  <p>Prepared July 17, 2026, in one working session: three parallel research sweeps (standards, market, adoption history), then spec → schema → library → demo → automated verification (14/14 checks, zero console errors). Everything in the kit is yours to publish, fork, or submit — the licenses are the whole permission system.</p>
+  <p><em>Hyperspace is a working title; "the protocol" is the two files: <code>world.json</code> and the link that points at it.</em></p>
+</div>
+
+</main>
+</body>
+</html>

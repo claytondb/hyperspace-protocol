@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- The complete recipe for making any existing website part of the metaverse.
+     Two additions: one <link>, one <script>. Everything else is your site, unchanged. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Site</title>
+
+  <!-- 1. Declare this page's world (spec §3.1). Crawlers, VR browsers and
+          the embed below all discover it from this single line. -->
+  <link rel="world" href="/world.json">
+
+  <!-- Ordinary Open Graph tags double as the world's card fallback (spec §3.6) -->
+  <meta property="og:title" content="My Site">
+  <meta property="og:description" content="A place, not just a page.">
+  <meta property="og:image" content="/card.png">
+</head>
+<body>
+  <h1>My Site</h1>
+  <p>This is a normal webpage. It works in every browser, reader, and crawler exactly as before.</p>
+
+  <!-- 2. Optional: offer flat visitors a way IN. The button renders the world
+          in-page (L2), and enters VR from there where WebXR exists (L3). -->
+  <button id="enter">Enter as a place ⤢</button>
+
+  <script src="/hyperspace.js"></script>
+  <script>
+    document.getElementById('enter').addEventListener('click', function () {
+      Hyperspace.enter();       // finds <link rel="world">, overlays the viewer
+    });
+  </script>
+</body>
+</html>

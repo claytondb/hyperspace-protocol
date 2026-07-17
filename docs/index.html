@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyperspace — a metaverse layer for the web that already exists</title>
+<meta name="description" content="One static file makes any website a walkable 3D place. Links become portals. Spec CC0, code MIT — no tokens, no registry, no owner.">
+
+<!-- The site practicing what it preaches (spec §3.1): this page has a world. -->
+<link rel="world" href="world.json">
+
+<meta property="og:title" content="Hyperspace — the web, as places">
+<meta property="og:description" content="Hypertext gave every document an address. Hyperspace gives every address a place. Open protocol draft + toolkit + playable demo.">
+<meta name="theme-color" content="#070b14">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100svh; color: #eaf0fc;
+    background:
+      radial-gradient(1100px 480px at 50% -8%, #1b3a5c66, transparent 65%),
+      radial-gradient(900px 420px at 82% 108%, #4a2a6e4d, transparent 60%),
+      #070b14;
+    font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; align-items: center; justify-content: center; padding: 34px 20px;
+  }
+  main { max-width: 660px; width: 100%; }
+  .kicker { font-size: 12px; letter-spacing: 2.6px; text-transform: uppercase; color: #7ee0ff; font-weight: 700; }
+  h1 { font-size: clamp(34px, 8vw, 54px); line-height: 1.06; margin: 14px 0 12px; letter-spacing: -1px; }
+  h1 em { font-style: normal; color: #7ee0ff; }
+  .sub { color: #a9b8d6; font-size: 18px; margin: 0 0 26px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 8px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px; padding: 13px 20px; border-radius: 14px;
+    font-weight: 650; font-size: 15.5px; text-decoration: none; border: 1px solid #ffffff24; color: #eaf0fc;
+    background: #ffffff0d; backdrop-filter: blur(6px);
+  }
+  .btn.primary { background: linear-gradient(135deg, #0d7ea8, #1195c5); border-color: #35b9e6; box-shadow: 0 8px 30px #0d7ea855; }
+  .btn:active { transform: scale(0.98); }
+  .note { font-size: 13px; color: #7e8dad; margin: 14px 0 30px; line-height: 1.6; }
+  .snippet {
+    background: #0c1120; border: 1px solid #ffffff1a; border-radius: 14px; padding: 16px 18px; overflow-x: auto;
+    font: 13px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #cfe3ff; margin: 8px 0 6px;
+  }
+  .snippet .c { color: #5d719c; }
+  .cap { font-size: 12.5px; color: #7e8dad; margin: 4px 2px 26px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 6px 0 26px; }
+  .cell { border: 1px solid #ffffff17; border-radius: 14px; padding: 13px 15px; background: #ffffff08; }
+  .cell b { display: block; font-size: 14px; margin-bottom: 3px; color: #cfe0ff; }
+  .cell span { font-size: 12.5px; color: #8b9ab8; line-height: 1.5; }
+  footer { font-size: 12.5px; color: #66759400; color: #667594; border-top: 1px solid #ffffff14; padding-top: 16px; }
+  a { color: #7ee0ff; }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">An open protocol draft · v0.1 · July 2026</div>
+  <h1>Hypertext gave us pages.<br><em>Hyperspace</em> gives us places.</h1>
+  <p class="sub">One static file makes any website a walkable 3D world. Links become portals. Phones walk it, headsets step inside it, search engines can still read it. No tokens, no registry, no owner.</p>
+
+  <div class="btns">
+    <a class="btn primary" href="hyperspace-demo.html">▶&nbsp; Enter the demo</a>
+    <a class="btn" href="whitepaper.html">The whitepaper</a>
+    <a class="btn" href="https://github.com/claytondb/hyperspace-protocol/blob/main/SPEC.md">Spec (SPEC.md)</a>
+    <a class="btn" href="https://github.com/claytondb/hyperspace-protocol">GitHub</a>
+  </div>
+  <p class="note">Works on any phone or laptop. On a VR headset (Quest, Vision Pro, Galaxy XR): open this page in the headset's browser and press <b>Enter VR</b> inside the demo — this site is https, which is all WebXR needs.</p>
+
+  <div class="snippet"><span class="c">&lt;!-- the entire ask, for any website on earth: --&gt;</span>
+&lt;link rel="world" href="/world.json"&gt;
+
+{ "hyperspace": "0.1", "name": "My Site" }</div>
+  <p class="cap">That's a valid world. This very page has one — view source, or paste <code>world.json</code>'s URL into the demo's ◈ Worlds drawer to traverse here over a live fetch.</p>
+
+  <div class="grid">
+    <div class="cell"><b>Portals = links</b><span>Walking through one is clicking it. Back button, bookmarks, deep links (<code>#pos=…</code>) all work.</span></div>
+    <div class="cell"><b>Worlds from HTML</b><span>No 3D assets? Generators turn articles into rooms — headings become panels, links become doors.</span></div>
+    <div class="cell"><b>Cards keep it indexable</b><span>Every world projects to 2D, so search and chat apps see into the metaverse.</span></div>
+    <div class="cell"><b>Branches, not queues</b><span>Many-worlds instancing: capacity spawns siblings; a shared link is the invitation.</span></div>
+  </div>
+
+  <footer>Spec dedicated to the public domain (CC0) · reference code MIT · built on glTF, VRM, WebXR · drafted to be contributed to the open venues (W3C Immersive Web CG, MSF, OMI). Fork freely — the licenses are the whole permission system.</footer>
+</main>
+</body>
+</html>

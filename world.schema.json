@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hyperspace.example/world.schema.json",
+  "title": "Hyperspace world manifest (world.json), v0.1",
+  "description": "Declares a spatial representation of a web resource. Minimal valid manifest: {\"hyperspace\":\"0.1\",\"name\":\"…\"}. Unknown members must be ignored by consumers.",
+  "type": "object",
+  "required": ["hyperspace", "name"],
+  "properties": {
+    "hyperspace": {
+      "type": "string",
+      "description": "Spec version this manifest targets.",
+      "pattern": "^0\\.1(\\.\\d+)?$"
+    },
+    "name": { "$ref": "#/$defs/localizable" },
+    "description": { "$ref": "#/$defs/localizable" },
+    "language": { "type": "string", "description": "BCP-47 language tag." },
+    "card": {
+      "type": "object",
+      "description": "2D boundary projection of the world (holographic card). Falls back to Open Graph tags.",
+      "properties": {
+        "image": { "$ref": "#/$defs/url" },
+        "model": { "$ref": "#/$defs/url", "description": "Small glTF-binary 3D thumbnail." },
+        "color": { "$ref": "#/$defs/cssColor" }
+      },
+      "additionalProperties": true
+    },
+    "scene": {
+      "type": "object",
+      "description": "Authored scene. glTF 2.0 (.glb/.gltf).",
+      "required": ["src"],
+      "properties": {
+        "src": { "$ref": "#/$defs/url" },
+        "scale": { "type": "number", "exclusiveMinimum": 0, "default": 1 }
+      },
+      "additionalProperties": true
+    },
+    "generator": {
+      "type": "object",
+      "description": "Named deterministic world generator; fallback/alternative to scene.",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "examples": ["hyperspace:plaza", "hyperspace:reading-room", "hyperspace:gallery"] },
+        "seed": { "type": "integer", "default": 0 },
+        "params": { "type": "object" },
+        "content": {
+          "type": "object",
+          "description": "Inline parsed-document content for generators, when the consumer cannot fetch/parse the source page.",
+          "properties": {
+            "title": { "type": "string" },
+            "sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "heading": { "type": "string" },
+                  "paragraphs": { "type": "array", "items": { "type": "string" } },
+                  "images": { "type": "array", "items": { "$ref": "#/$defs/url" } }
+                }
+              }
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["href"],
+                "properties": { "href": { "$ref": "#/$defs/url" }, "title": { "type": "string" } }
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "environment": {
+      "type": "object",
+      "properties": {
+        "sky": {
+          "type": "object",
+          "properties": {
+            "type": { "enum": ["gradient", "color", "equirect"] },
+            "colors": { "type": "array", "items": { "$ref": "#/$defs/cssColor" }, "minItems": 1, "maxItems": 8, "description": "Gradient stops, zenith → horizon (top first)." },
+            "color": { "$ref": "#/$defs/cssColor" },
+            "src": { "$ref": "#/$defs/url" }
+          }
+        },
+        "fog": {
+          "type": "object",
+          "properties": {
+            "color": { "$ref": "#/$defs/cssColor" },
+            "near": { "type": "number", "minimum": 0 },
+            "far": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "light": {
+          "type": "object",
+          "properties": { "preset": { "enum": ["day", "dusk", "night", "studio"] } },
+          "additionalProperties": true
+        },
+        "gravity": { "type": "number", "default": -9.81 }
+      },
+      "additionalProperties": true
+    },
+    "spawn": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "default": "default" },
+          "position": { "$ref": "#/$defs/vec3" },
+          "yaw": { "type": "number", "description": "Degrees about +Y; 0 faces −Z." }
+        }
+      }
+    },
+    "portals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["href"],
+        "properties": {
+          "id": { "type": "string" },
+          "href": { "$ref": "#/$defs/url" },
+          "title": { "type": "string" },
+          "position": { "$ref": "#/$defs/vec3" },
+          "yaw": { "type": "number" },
+          "size": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2, "description": "[width, height] meters." },
+          "shape": { "enum": ["ring", "arch", "door"], "default": "ring" },
+          "branch": { "type": ["string", "null"], "description": "Entanglement token to carry through traversal." }
+        },
+        "additionalProperties": true
+      }
+    },
+    "panels": {
+      "type": "array",
+      "description": "Flat web content placed in the world. Cross-origin panels are user-agent-owned surfaces (spec §7.1).",
+      "items": {
+        "type": "object",
+        "required": ["src"],
+        "properties": {
+          "id": { "type": "string" },
+          "src": { "$ref": "#/$defs/url" },
+          "title": { "type": "string" },
+          "position": { "$ref": "#/$defs/vec3" },
+          "yaw": { "type": "number" },
+          "size": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2 },
+          "mode": { "enum": ["page", "image", "video"], "default": "page" }
+        },
+        "additionalProperties": true
+      }
+    },
+    "entities": {
+      "type": "array",
+      "description": "Lightweight declarative props. Use scene for anything serious.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "primitive": { "enum": ["box", "sphere", "cylinder", "cone", "torus", "plane", "text"] },
+          "position": { "$ref": "#/$defs/vec3" },
+          "rotation": { "$ref": "#/$defs/vec3" },
+          "scale": { "oneOf": [ { "$ref": "#/$defs/vec3" }, { "type": "number", "exclusiveMinimum": 0 } ] },
+          "material": {
+            "type": "object",
+            "properties": {
+              "color": { "$ref": "#/$defs/cssColor" },
+              "emissive": { "$ref": "#/$defs/cssColor" },
+              "metalness": { "type": "number", "minimum": 0, "maximum": 1 },
+              "roughness": { "type": "number", "minimum": 0, "maximum": 1 },
+              "opacity": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          },
+          "text": { "type": "string", "description": "For primitive:text." },
+          "alt": { "type": "string", "description": "Accessibility description (the alt text of space)." }
+        },
+        "additionalProperties": true
+      }
+    },
+    "audio": {
+      "type": "object",
+      "properties": {
+        "ambient": { "$ref": "#/$defs/url" },
+        "gain": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5 },
+        "captions": { "$ref": "#/$defs/url", "description": "WebVTT captions for ambient/spatial audio." }
+      }
+    },
+    "branches": {
+      "type": "object",
+      "description": "Many-worlds instancing policy (spec §8).",
+      "properties": {
+        "policy": { "enum": ["open", "party", "solo"], "default": "solo" },
+        "capacity": { "type": "integer", "minimum": 1, "default": 24 }
+      }
+    },
+    "presence": {
+      "type": "object",
+      "description": "Optional realtime layer; providers are pluggable (spec §9).",
+      "properties": {
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type"],
+            "properties": {
+              "type": { "type": "string", "examples": ["webrtc-mesh", "matrix", "webtransport"] },
+              "signal": { "$ref": "#/$defs/url" },
+              "room": { "type": "string" },
+              "max": { "type": "integer", "minimum": 1 }
+            },
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "comfort": {
+      "type": "object",
+      "properties": {
+        "motion": { "enum": ["calm", "moderate", "intense"], "default": "calm" },
+        "flashing": { "type": "boolean", "default": false }
+      }
+    },
+    "links": {
+      "type": "object",
+      "properties": { "flat": { "$ref": "#/$defs/url" }, "source": { "$ref": "#/$defs/url" } },
+      "additionalProperties": { "$ref": "#/$defs/url" }
+    },
+    "author": {
+      "type": "object",
+      "properties": { "name": { "type": "string" }, "url": { "$ref": "#/$defs/url" } }
+    },
+    "license": { "type": "string" },
+    "updated": { "type": "string", "format": "date" }
+  },
+  "patternProperties": {
+    "^x-": { "description": "Private extensions. Consumers must ignore unknown members." }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "url": { "type": "string", "minLength": 1, "description": "Absolute or relative URL; data: URLs permitted." },
+    "cssColor": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" },
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "localizable": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" } }
+      ]
+    }
+  }
+}

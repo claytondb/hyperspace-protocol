@@ -1,0 +1,16 @@
+{
+  "hyperspace": "0.1",
+  "name": "Notes from the Workbench",
+  "description": "A solo game developer's blog, as a reading room.",
+  "generator": { "name": "hyperspace:reading-room" },
+  "environment": { "light": { "preset": "dusk" } },
+  "portals": [
+    { "id": "home", "href": "/", "title": "Back to the studio plaza", "position": [0, 0, 8], "yaw": 180, "shape": "door" }
+  ],
+  "branches": { "policy": "solo" },
+  "comfort": { "motion": "calm", "flashing": false },
+  "links": { "flat": "/blog/why-i-build-alone" },
+  "author": { "name": "David", "url": "https://example.com" },
+  "license": "CC-BY-4.0",
+  "updated": "2026-07-17"
+}

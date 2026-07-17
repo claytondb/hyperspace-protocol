@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Hyperspace — a metaverse layer for the web (demo)</title>
+<meta name="description" content="Four linked worlds served by one file. The Hyperspace Protocol: any URL can be a place, any link can be a portal. Open + free (MIT/CC0).">
+<meta property="og:title" content="Hyperspace — the web, as places">
+<meta property="og:description" content="Walkable demo of an open metaverse layer for the existing web. Works on phone, desktop, and VR headsets.">
+<meta name="theme-color" content="#05070d">
+<style>
+/*{{CSS}}*/
+</style>
+</head>
+<body>
+<div id="app" role="application" aria-label="Hyperspace world viewer"></div>
+
+<div id="hud">
+  <div id="chip" title="Where you are (tap for the Atlas)">
+    <span class="dot"></span>
+    <span class="name">Loading…</span>
+    <span class="origin"></span>
+    <span class="branch"></span>
+  </div>
+
+  <div class="btnrow" id="row-tl">
+    <button class="hbtn" id="btn-back" aria-label="Back to previous world">←</button>
+  </div>
+
+  <div class="btnrow" id="row-tr">
+    <button class="hbtn" id="btn-worlds">◈ Worlds</button>
+    <button class="hbtn" id="btn-help" aria-label="Help">?</button>
+    <button class="hbtn accent" id="btn-vr">Enter VR</button>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="hint"></div>
+
+  <div id="veil" aria-hidden="true">
+    <div class="ring"></div>
+    <div class="vname">Traversing…</div>
+    <div class="vhref"></div>
+  </div>
+
+  <aside id="drawer" aria-label="The Atlas — nearby worlds">
+    <header>
+      <div>
+        <h2>The Atlas</h2>
+        <p>Anything with a URL can be a world. This drawer is a tiny index of five.</p>
+      </div>
+      <button class="hbtn" id="btn-close-drawer" aria-label="Close">✕</button>
+    </header>
+    <div id="drawer-list"></div>
+    <div id="urlrow">
+      <input id="url-input" type="url" placeholder="Paste a world.json URL or data: URL…" spellcheck="false">
+      <button class="hbtn accent" id="btn-go">Go</button>
+    </div>
+    <p class="foot">Worlds marked “embedded · this file” live inside this single HTML document. “The Data Nebula” is fetched over a real URL at traversal time — the same pipeline as any https://…/world.json. Spec + kit: see the Hyperspace starter kit.</p>
+  </aside>
+
+  <div id="help">
+    <div class="panel">
+      <h2>Hyperspace <span class="tag">demo · protocol draft 0.1</span></h2>
+      <p>One open, free protocol: any website adds a static <b>world.json</b> and becomes a <i>place</i>; every link becomes a <i>portal</i>. This whole demo — four worlds and the viewer — is one HTML file.</p>
+
+      <h3>Move</h3>
+      <ul>
+        <li><b>Phone:</b> touch the <b>left half</b> to walk (a joystick appears) · drag the right half to look</li>
+        <li><b>Desktop:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · drag to look · <kbd>Shift</kbd> run · <kbd>Q</kbd>/<kbd>E</kbd> snap turn</li>
+        <li><b>VR headset:</b> open this page in the headset browser (needs https), press <b>Enter VR</b> · left stick walks · right stick snap-turns</li>
+      </ul>
+
+      <h3>Travel</h3>
+      <ul>
+        <li>Walk into a glowing <b>ring / door</b> — portals are links with a position</li>
+        <li>Every portal shows its <b>destination origin</b> (the trust chip — spec §6.2)</li>
+        <li><b>◈ Worlds</b> opens the Atlas; ← goes back; the URL hash (<i>#world=…</i>) is a shareable deep link</li>
+        <li>In the Observatory: step on <b>branch pads</b> (many-worlds instancing) and the <b>causal patch</b> toggle</li>
+      </ul>
+
+      <h3>What am I looking at?</h3>
+      <p>A working draft of a metaverse layer that coexists with the entire internet: flat pages appear in worlds as panels; worlds appear in flat browsers as this very canvas. No accounts, no tokens, no owner — the spec is public domain (CC0), the code is MIT.</p>
+      <p class="tag">Files: SPEC.md · world.schema.json · hyperspace.js · whitepaper. Built July 2026.</p>
+      <div style="text-align:right; margin-top:10px">
+        <button class="hbtn accent" id="btn-close-help">Got it</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*{{THREE}}*/
+</script>
+<script>
+/*{{CSS3D}}*/
+</script>
+<script>
+/*{{GLTF}}*/
+</script>
+<script>
+/*{{HYPERSPACE}}*/
+</script>
+<script>
+/*{{DEMO}}*/
+</script>
+</body>
+</html>
