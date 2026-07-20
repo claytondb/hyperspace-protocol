@@ -178,10 +178,10 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
     </header>
     <div id="drawer-list"></div>
     <div id="urlrow">
-      <input id="url-input" type="url" placeholder="Paste a world.json URL or data: URL…" spellcheck="false">
+      <input id="url-input" type="url" placeholder="Any URL — a world.json, or any website…" spellcheck="false">
       <button class="hbtn accent" id="btn-go">Go</button>
     </div>
-    <p class="foot">Worlds marked “embedded · this file” live inside this single HTML document. “The Data Nebula” is fetched over a real URL at traversal time — the same pipeline as any https://…/world.json. Spec + kit: see the Hyperspace starter kit.</p>
+    <p class="foot">Paste <b>any</b> URL. Sites that publish a world.json arrive natively; every other webpage gets a world generated live from its own HTML — headings become panels, links become doors (spec §3.5). Cross-origin pages travel through a public CORS relay until spatial browsers do this natively. Worlds marked “embedded · this file” live inside this single HTML document.</p>
   </aside>
 
   <div id="help">
@@ -4467,31 +4467,195 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
   // Semantic HTML has been a floor plan all along.
   function parseHTML(html, baseUrl) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
+
+    // strip non-content before extraction
+    Array.prototype.forEach.call(doc.querySelectorAll('script,style,noscript,template,svg,iframe'), function (n) { n.remove(); });
+    var NOISE = 'nav,footer,aside,[role=navigation],[role=banner],[role=contentinfo],[aria-hidden=true]';
+    var inNoise = function (el) { return !!(el.closest && el.closest(NOISE)); };
+
+    // Open Graph card metadata (spec §3.6)
+    var og = {};
+    Array.prototype.forEach.call(doc.querySelectorAll('meta[property^="og:"]'), function (m2) {
+      var k = (m2.getAttribute('property') || '').slice(3), v = m2.getAttribute('content');
+      if (k && v && !og[k]) og[k] = v;
+    });
+    var tc = doc.querySelector('meta[name="theme-color"]');
+    if (tc && tc.getAttribute('content')) og.themeColor = tc.getAttribute('content');
+
     var pick = function (sel) { var e = doc.querySelector(sel); return e ? e.textContent.trim() : ''; };
-    var title = pick('h1') || (doc.title || '').trim() || 'Untitled document';
-    var byline = pick('[rel=author], .byline, header p');
+    var title = og.title || pick('h1') || (doc.title || '').trim() || 'Untitled document';
+    var byline = pick('[rel=author], .byline');
     var root = doc.querySelector('article') || doc.querySelector('main') || doc.body;
+
+    var goodImage = function (src) {
+      return src && !/^data:/i.test(src) && !/\.svg(\?|$)/i.test(src) &&
+        !/logo|icon|sprite|avatar|badge|pixel|spacer|button/i.test(src);
+    };
     var sections = [], current = { heading: '', paragraphs: [], images: [] };
     var flush = function () {
       if (current.heading || current.paragraphs.length || current.images.length) sections.push(current);
       current = { heading: '', paragraphs: [], images: [] };
     };
     Array.prototype.forEach.call(root.querySelectorAll('h1,h2,h3,p,img,figure'), function (el) {
+      if (inNoise(el)) return;
       var tag = el.tagName.toLowerCase();
-      if (tag === 'h2' || tag === 'h3') { flush(); current.heading = el.textContent.trim(); }
-      else if (tag === 'p') { var t = el.textContent.trim(); if (t) current.paragraphs.push(t); }
-      else if (tag === 'img' && el.getAttribute('src')) current.images.push(resolveUrl(el.getAttribute('src'), baseUrl));
-      else if (tag === 'figure') { var im = el.querySelector('img'); if (im && im.getAttribute('src')) current.images.push(resolveUrl(im.getAttribute('src'), baseUrl)); }
+      if (tag === 'h2' || tag === 'h3') { flush(); current.heading = el.textContent.trim().slice(0, 120); }
+      else if (tag === 'p') {
+        var t = el.textContent.replace(/\s+/g, ' ').trim();
+        if (t.length >= 30 && current.paragraphs.length < 6) current.paragraphs.push(t);
+      } else if ((tag === 'img' || tag === 'figure') && current.images.length < 2) {
+        var im = tag === 'img' ? el : el.querySelector('img');
+        var src = im && (im.getAttribute('src') || im.getAttribute('data-src'));
+        if (src && goodImage(src)) current.images.push(resolveUrl(src, baseUrl));
+      }
     });
     flush();
+    // drop empty-noise sections (heading-only nav remnants)
+    sections = sections.filter(function (s) { return s.paragraphs.length || s.images.length; });
+
     var seen = {}, links = [];
     Array.prototype.forEach.call(root.querySelectorAll('a[href]'), function (a) {
+      if (inNoise(a) || links.length >= 10) return;
       var h = a.getAttribute('href');
-      if (!h || h[0] === '#' || seen[h] || links.length >= 10) return;
-      seen[h] = 1;
-      links.push({ href: resolveUrl(h, baseUrl), title: a.textContent.trim() || h });
+      var text = a.textContent.replace(/\s+/g, ' ').trim();
+      if (!h || h[0] === '#' || /^(javascript|mailto|tel):/i.test(h) || text.length < 3) return;
+      var abs = resolveUrl(h, baseUrl);
+      if (seen[abs]) return;
+      seen[abs] = 1;
+      links.push({ href: abs, title: text.slice(0, 60) });
     });
-    return { title: title, byline: byline, sections: sections, links: links };
+    return { title: title, byline: byline, sections: sections, links: links, og: og };
+  }
+
+  /* ─────────────── Hyperview: any URL → a world (spec §3.5 fallback synthesis) ─────────────── */
+
+  // Deterministic pleasant color from a hostname
+  function colorFromString(s) {
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    var hue = ((h % 360) + 360) % 360;
+    return 'hsl(' + hue + ', 45%, 26%)';
+  }
+  function hostnameOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return String(url).slice(0, 40); }
+  }
+
+  // Public CORS relays, tried in order after a direct attempt. Browsers cannot read
+  // cross-origin HTML themselves; native spatial browsers will not need this hop.
+  // Self-hosters can replace this list with their own relay.
+  var corsProxies = [
+    { name: 'direct', wrap: function (u) { return u; } },
+    { name: 'allorigins', wrap: function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); } },
+    { name: 'corsproxy.io', wrap: function (u) { return 'https://corsproxy.io/?url=' + encodeURIComponent(u); } }
+  ];
+
+  function fetchWithTimeout(url, ms, accept) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl && setTimeout(function () { ctrl.abort(); }, ms);
+    return fetch(url, {
+      signal: ctrl ? ctrl.signal : undefined,
+      headers: accept ? { 'Accept': accept } : undefined,
+      redirect: 'follow'
+    }).finally(function () { if (timer) clearTimeout(timer); });
+  }
+
+  // Try direct, then relays. Resolves { text, via, wrap } or rejects.
+  function fetchPage(url) {
+    var i = 0;
+    function attempt() {
+      if (i >= corsProxies.length) return Promise.reject(new Error('unreachable from a browser tab (network/CORS)'));
+      var p = corsProxies[i++];
+      return fetchWithTimeout(p.wrap(url), p.name === 'direct' ? 7000 : 15000,
+        'application/world+json, text/html;q=0.9, */*;q=0.5')
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text().then(function (text) {
+            if (!text || !text.trim()) throw new Error('empty response');
+            return { text: text, via: p.name, wrap: p.wrap };
+          });
+        })
+        .catch(function () { return attempt(); });
+    }
+    return attempt();
+  }
+
+  // Build a world manifest from a fetched page (spec §3.5).
+  function synthesize(url, html, opts) {
+    opts = opts || {};
+    var content = parseHTML(html, url);
+    var og = content.og || {};
+    var host = hostnameOf(url);
+    // textures need CORS headers — route them through the relay that worked
+    if (opts.wrap) {
+      content.sections.forEach(function (s) {
+        s.images = (s.images || []).map(function (u) { return opts.wrap(u); });
+      });
+    }
+    var desc = og.description ||
+      (content.sections[0] && content.sections[0].paragraphs[0] || '').slice(0, 180) ||
+      'Auto-generated from this page’s HTML.';
+    return {
+      hyperspace: '0.1',
+      name: (og.title || content.title || host).slice(0, 80),
+      description: desc,
+      card: { color: colorFromString(host), image: og.image || undefined },
+      generator: { name: 'hyperspace:reading-room', seed: 0, content: content },
+      environment: {
+        sky: { type: 'gradient', colors: ['#160f08', '#2e1f10', '#584022'] },
+        fog: { color: '#20150a', near: 12, far: 55 },
+        light: { preset: 'dusk' }
+      },
+      spawn: [{ id: 'default', position: [0, 0, 4.5], yaw: 0 }],
+      branches: { policy: 'solo' },
+      comfort: { motion: 'calm', flashing: false },
+      links: { flat: url },
+      _synthesized: true,
+      _via: opts.via || 'direct',
+      _href: url,
+      _base: url
+    };
+  }
+
+  // When a page cannot be fetched at all, still land somewhere honest.
+  function unreachableWorld(url, reason) {
+    var host = hostnameOf(url);
+    return {
+      hyperspace: '0.1',
+      name: host,
+      description: 'This page couldn’t be fetched from inside a browser tab (' + (reason || 'network/CORS') +
+        '). A native spatial browser — or this site publishing one world.json — makes it instant. Spec §3.5 / §7.1.',
+      card: { color: colorFromString(host) },
+      generator: { name: 'hyperspace:plaza', seed: 4, params: { theme: 'dusk', radius: 10 } },
+      environment: { sky: { type: 'gradient', colors: ['#0d0a12', '#221a2e', '#463354'] }, light: { preset: 'dusk' } },
+      spawn: [{ id: 'default', position: [0, 0, 6], yaw: 0 }],
+      branches: { policy: 'solo' },
+      comfort: { motion: 'calm', flashing: false },
+      links: { flat: url },
+      _synthesized: true,
+      _unreachable: true,
+      _href: url,
+      _base: url
+    };
+  }
+
+  // JSON world, HTML page, or neither?
+  function sniffWorld(text, href, base, via, wrap) {
+    var trimmed = text.replace(/^﻿/, '').trim();
+    if (trimmed[0] === '{' || trimmed[0] === '[') {
+      try {
+        var j = JSON.parse(trimmed);
+        if (j && j.hyperspace) return { manifest: j, href: href, base: base };
+        // JSON but not a world — fall through to error
+        throw new Error('URL returned JSON that is not a world manifest (no "hyperspace" member)');
+      } catch (e) {
+        if (/world manifest/.test(e.message)) throw e;
+        // not valid JSON — maybe HTML that starts oddly; fall through
+      }
+    }
+    if (/<[a-z!]/i.test(trimmed)) {
+      return { manifest: synthesize(href.split('#')[0], text, { via: via, wrap: wrap }), href: href, base: base };
+    }
+    throw new Error('URL is neither a world manifest nor an HTML page');
   }
 
   /* ─────────────────────────── build helpers (H) ─────────────────────────── */
@@ -4737,6 +4901,42 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
       p.yaw = a * 180 / Math.PI + 180;
     });
 
+    // The page's images become framed pieces on easels (loaded lazily; hidden on failure)
+    var imgs = [];
+    (content.sections || []).forEach(function (s) { (s.images || []).forEach(function (u) { if (imgs.length < 4) imgs.push(u); }); });
+    if (imgs.length && typeof THREE.TextureLoader !== 'undefined') {
+      var tl = new THREE.TextureLoader();
+      tl.crossOrigin = 'anonymous';
+      var slots = [Math.PI * 0.62, Math.PI * 1.38, Math.PI * 0.88, Math.PI * 1.12];
+      imgs.forEach(function (src, i) {
+        var a = slots[i % slots.length];
+        var ex = Math.sin(a) * 4.7, ez = Math.cos(a) * 4.7;
+        var easel = new THREE.Group();
+        easel.position.set(ex, 0, ez);
+        easel.lookAt(0, 0, 0);
+        easel.visible = false; // pops in only if the image actually loads
+        var leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.6, 8), H.mat({ color: '#3a2a18' }));
+        leg1.position.set(-0.3, 0.8, 0.08); leg1.rotation.z = 0.16; easel.add(leg1);
+        var leg2 = leg1.clone(); leg2.position.x = 0.3; leg2.rotation.z = -0.16; easel.add(leg2);
+        var leg3 = leg1.clone(); leg3.position.set(0, 0.8, -0.16); leg3.rotation.z = 0; leg3.rotation.x = -0.2; easel.add(leg3);
+        var frame = new THREE.Mesh(new THREE.BoxGeometry(1.34, 1.06, 0.05), H.mat({ color: '#241a10', roughness: 0.5 }));
+        frame.position.set(0, 1.28, 0.1); frame.rotation.x = -0.09; easel.add(frame);
+        var mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        var pic = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.94), mat);
+        pic.position.z = 0.032; frame.add(pic);
+        ctx.group.add(easel);
+        tl.load(src, function (tex) {
+          tex.encoding = THREE.sRGBEncoding;
+          mat.map = tex; mat.needsUpdate = true;
+          if (tex.image && tex.image.width) {
+            var ar = tex.image.height / tex.image.width;
+            pic.scale.y = clamp(ar / (0.94 / 1.22), 0.6, 1.5);
+          }
+          easel.visible = true;
+        }, undefined, function () { /* unreachable image: easel stays hidden */ });
+      });
+    }
+
     // Reading lamps
     H.lamp([-3, 0, 2.4], '#ffc46e'); H.lamp([3, 0, 2.4], '#ffc46e');
     H.lamp([-2.6, 0, -5.6], '#ffc46e'); H.lamp([2.6, 0, -5.6], '#ffc46e');
@@ -4848,10 +5048,13 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
       V._onHash = function () {
         if (V._settingHash) return;
         var f = parseFragment(global.location.href);
-        if (!f.world) return;
-        var target = 'world:' + f.world;
-        if (!V.world || target !== V.world.manifest._href || (f.branch || null) !== V.branch) {
-          V.goto(target + (f.branch ? '#branch=' + encodeURIComponent(f.branch) : ''));
+        if (f.world) {
+          var target = 'world:' + f.world;
+          if (!V.world || target !== V.world.manifest._href || (f.branch || null) !== V.branch) {
+            V.goto(target + (f.branch ? '#branch=' + encodeURIComponent(f.branch) : ''));
+          }
+        } else if (f.view) {
+          if (!V.world || f.view !== V.world.manifest._href) V.goto(f.view);
         }
       };
       global.addEventListener('hashchange', V._onHash);
@@ -4914,11 +5117,20 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
     }
     href = resolveUrl(href);
     var clean = href.split('#')[0];
-    return fetch(clean, { headers: { 'Accept': 'application/world+json, application/json;q=0.9' } })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status + ' fetching world'); return r.json(); })
-      .then(function (json) {
-        if (!json || !json.hyperspace) throw new Error('Resource is not a world manifest (missing "hyperspace" member)');
-        return { manifest: json, href: href, base: clean };
+    // data: URLs — no CORS, fetch directly and sniff JSON-vs-HTML
+    if (/^(data|blob):/i.test(clean)) {
+      return fetch(clean).then(function (r) { return r.text(); })
+        .then(function (text) { return sniffWorld(text, href, clean, 'direct', null); });
+    }
+    // http(s): native world.json if the site has one; otherwise synthesize a world
+    // from the page's own HTML (spec §3.5), via CORS relays when the browser must.
+    return fetchPage(clean)
+      .then(function (res) {
+        return sniffWorld(res.text, href, clean, res.via, res.via === 'direct' ? null : res.wrap);
+      })
+      .catch(function (err) {
+        if (/world manifest|neither/.test(err.message)) throw err; // real content-type errors surface
+        return { manifest: unreachableWorld(clean, err.message), href: href, base: clean };
       });
   };
 
@@ -4934,6 +5146,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
       else if (k === 'spawn') out.spawn = v;
       else if (k === 'branch') out.branch = v;
       else if (k === 'world') out.world = v; // registry shorthand used by bindHash
+      else if (k === 'view') out.view = v;   // Hyperview: any URL as a world
     });
     return out;
   }
@@ -4965,11 +5178,16 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
       V.player.yaw = yaw;
       V._look.pitch = 0; V.camera.rotation.x = 0;
       V._portalCooldown = 1.6;
-      // history + hash
+      // history + hash (shareable deep links, spec §6.3)
       V.history.push({ href: m._href, name: localized(m.name) });
-      if (V.opts.bindHash && m._href.indexOf('world:') === 0) {
+      var h = null;
+      if (m._href.indexOf('world:') === 0) {
+        h = '#world=' + m._href.slice(6) + (V.branch ? '&branch=' + encodeURIComponent(V.branch) : '');
+      } else if (/^https?:/i.test(m._href) && m._href.length < 1500) {
+        h = '#view=' + encodeURIComponent(m._href.split('#')[0]);
+      }
+      if (V.opts.bindHash && h) {
         V._settingHash = true;
-        var h = '#world=' + m._href.slice(6) + (V.branch ? '&branch=' + encodeURIComponent(V.branch) : '');
         try { global.history.replaceState(null, '', h); } catch (e) { global.location.hash = h; }
         setTimeout(function () { V._settingHash = false; }, 0);
       }
@@ -5535,6 +5753,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
     enter: enter,
     embed: embed,
     parseHTML: parseHTML,
+    synthesize: synthesize,
+    fetchPage: fetchPage,
+    corsProxies: corsProxies,
     cardFor: cardFor,
     normalize: normalize,
     originLabel: originLabel,
@@ -6091,7 +6312,8 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
     clearTimeout(veilTimer);
     setTimeout(function () { $('#veil').classList.remove('show'); }, 120);
     $('#chip .name').textContent = e.card.name;
-    $('#chip .origin').textContent = viewer.originLabel(e.href);
+    $('#chip .origin').textContent = viewer.originLabel(e.href) +
+      (e.manifest && e.manifest._synthesized ? ' · auto-world' : '');
     var bp = $('#chip .branch');
     if (e.branch) { bp.style.display = 'inline-block'; bp.textContent = '⑂ ' + e.branch; }
     else bp.style.display = 'none';
@@ -6179,7 +6401,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
   $('#chip').addEventListener('click', openDrawer);
   $('#btn-go').addEventListener('click', function () {
     var v = $('#url-input').value.trim();
-    if (v) viewer.goto(v).catch(function () {});
+    if (!v) return;
+    if (!/^(https?|data|blob|world):/i.test(v)) v = 'https://' + v;
+    viewer.goto(v).catch(function () {});
   });
   $('#url-input').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') $('#btn-go').click();
@@ -6225,11 +6449,30 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
     }
   });
 
-  /* boot: honor deep link (#world=…&branch=…), else the Atrium */
-  var boot = (location.hash.match(/world=([\w-]+)/) || [])[1];
-  var bootBranch = (location.hash.match(/branch=([\w-]+)/) || [])[1];
-  viewer.goto('world:' + (HS.registry[boot] ? boot : 'atrium') + (bootBranch ? '#branch=' + bootBranch : ''))
-    .catch(function () { viewer.goto('world:atrium'); });
+  /* Hyperview pedagogy: explain synthesized worlds on arrival */
+  viewer.on('worldchanged', function (e) {
+    var m = e.manifest;
+    if (!m || !m._synthesized) return;
+    setTimeout(function () {
+      if (m._unreachable) {
+        toast('That page couldn’t be fetched from inside a browser tab — this placeholder explains why (spec §7.1). A native spatial browser wouldn’t blink.', 5600);
+      } else {
+        toast('◈ <b>Auto-world:</b> generated live from the page’s own HTML — headings became panels, links became doors (spec §3.5)' +
+          (m._via && m._via !== 'direct' ? ' · fetched via public relay “' + m._via + '”' : '') + '.', 6400);
+      }
+    }, 2200);
+  });
+
+  /* boot: honor deep links — #view=<any URL> (Hyperview) or #world=…&branch=… — else the Atrium */
+  var bootView = (location.hash.match(/view=([^&]+)/) || [])[1];
+  if (bootView) {
+    viewer.goto(decodeURIComponent(bootView)).catch(function () { viewer.goto('world:atrium'); });
+  } else {
+    var boot = (location.hash.match(/world=([\w-]+)/) || [])[1];
+    var bootBranch = (location.hash.match(/branch=([\w-]+)/) || [])[1];
+    viewer.goto('world:' + (HS.registry[boot] ? boot : 'atrium') + (bootBranch ? '#branch=' + bootBranch : ''))
+      .catch(function () { viewer.goto('world:atrium'); });
+  }
 
 })();
 

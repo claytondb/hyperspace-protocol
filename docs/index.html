@@ -49,6 +49,26 @@
   .cell span { font-size: 12.5px; color: #8b9ab8; line-height: 1.5; }
   footer { font-size: 12.5px; color: #66759400; color: #667594; border-top: 1px solid #ffffff14; padding-top: 16px; }
   a { color: #7ee0ff; }
+  .viewbox {
+    border: 1px solid #35b9e64d; border-radius: 16px; padding: 18px 18px 12px; margin: 4px 0 26px;
+    background: linear-gradient(160deg, #0d7ea814, #6a4fd014);
+  }
+  .viewbox b { font-size: 16px; color: #dff2ff; }
+  .viewsub { font-size: 13.5px; color: #9db0d2; margin: 8px 0 12px; line-height: 1.6; }
+  .chiprow { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip {
+    font-size: 13px; font-weight: 600; text-decoration: none; color: #bfeaff;
+    padding: 8px 13px; border-radius: 999px; border: 1px solid #7ee0ff40; background: #7ee0ff12;
+  }
+  .chip:active { transform: scale(0.97); }
+  .viewrow { display: flex; gap: 8px; }
+  .viewrow input {
+    flex: 1; min-width: 0; height: 46px; border-radius: 13px; border: 1px solid #ffffff26;
+    background: #060a14cc; color: #eaf0fc; padding: 0 14px; font-size: 14px;
+  }
+  .viewrow input::placeholder { color: #5d719c; }
+  .viewrow .btn { white-space: nowrap; }
+  .viewnote { font-size: 11.5px; color: #6d7d9c; margin: 10px 2px 2px; line-height: 1.55; }
 </style>
 </head>
 <body>
@@ -71,6 +91,22 @@
 { "hyperspace": "0.1", "name": "My Site" }</div>
   <p class="cap">That's a valid world. This very page has one — view source, or paste <code>world.json</code>'s URL into the demo's ◈ Worlds drawer to traverse here over a live fetch.</p>
 
+  <div class="viewbox">
+    <b>Don't wait for the web to adopt it — view any site as a place, right now</b>
+    <p class="viewsub">Pages that never heard of Hyperspace get a world generated live from their own HTML: headings become panels, images become framed pieces, links become doors you can walk through — and the next page becomes the next room.</p>
+    <div class="chiprow">
+      <a class="chip" href="hyperspace-demo.html#view=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FWormhole">Wikipedia: Wormhole</a>
+      <a class="chip" href="hyperspace-demo.html#view=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FWorld_Wide_Web">Wikipedia: World Wide Web</a>
+      <a class="chip" href="hyperspace-demo.html#view=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FHolographic_principle">Wikipedia: Holographic principle</a>
+      <a class="chip" href="hyperspace-demo.html#view=https%3A%2F%2Fexample.com%2F">example.com</a>
+    </div>
+    <div class="viewrow">
+      <input id="view-url" type="url" placeholder="https://any-site-on-earth.com" spellcheck="false" autocapitalize="off">
+      <button class="btn primary" id="view-go">View as a place</button>
+    </div>
+    <p class="viewnote">Honesty note: a browser tab can't read cross-origin HTML by itself, so this hops through a free public CORS relay (allorigins / corsproxy) — native spatial browsers won't need the hop, and sites that publish one <code>world.json</code> skip all of it (spec §3.5).</p>
+  </div>
+
   <div class="grid">
     <div class="cell"><b>Portals = links</b><span>Walking through one is clicking it. Back button, bookmarks, deep links (<code>#pos=…</code>) all work.</span></div>
     <div class="cell"><b>Worlds from HTML</b><span>No 3D assets? Generators turn articles into rooms — headings become panels, links become doors.</span></div>
@@ -80,5 +116,19 @@
 
   <footer>Spec dedicated to the public domain (CC0) · reference code MIT · built on glTF, VRM, WebXR · drafted to be contributed to the open venues (W3C Immersive Web CG, MSF, OMI). Fork freely — the licenses are the whole permission system.</footer>
 </main>
+<script>
+  (function () {
+    var input = document.getElementById('view-url');
+    var go = document.getElementById('view-go');
+    function launch() {
+      var v = (input.value || '').trim();
+      if (!v) return;
+      if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+      location.href = 'hyperspace-demo.html#view=' + encodeURIComponent(v);
+    }
+    go.addEventListener('click', launch);
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') launch(); });
+  })();
+</script>
 </body>
 </html>

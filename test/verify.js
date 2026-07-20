@@ -144,6 +144,39 @@ const WORLD_NAME = `(() => {
   await page.evaluate(() => window.__hyperspace.back());
   ok('back() returns to previous world', await waitWorld('The Causal Patch Observatory'));
 
+  // 9. Hyperview: a plain HTML page synthesizes into a world (hermetic data: URL)
+  const PAGE = 'data:text/html,' + encodeURIComponent('<!doctype html><html><head><title>x</title>' +
+    '<meta property="og:title" content="The Voyage of the Beagle">' +
+    '<meta property="og:description" content="A naturalist voyage, synthesized.">' +
+    '</head><body><article><h1>The Voyage of the Beagle</h1>' +
+    '<p>' + 'When on board HMS Beagle as naturalist I was much struck with certain facts in the distribution of the inhabitants of South America. '.repeat(2) + '</p>' +
+    '<h2>Chapter One</h2><p>' + 'These facts seemed to me to throw some light on the origin of species, that mystery of mysteries, as it has been called by our greatest philosophers. '.repeat(2) + '</p>' +
+    '<h2>Chapter Two</h2><p>' + 'On my return home it occurred to me that something might be made out on this question by patiently accumulating and reflecting on all sorts of facts. '.repeat(2) + '</p>' +
+    '<p><a href="world:atrium">Back to the Atrium</a> <a href="https://example.org/next-chapter">Next chapter</a></p>' +
+    '</article></body></html>');
+  await page.evaluate((u) => { window.__hyperspace.goto(u); }, PAGE);
+  ok('hyperview: HTML page → synthesized world (og:title)', await waitWorld('The Voyage of the Beagle'));
+  const synth = await page.evaluate(() => ({
+    s: !!window.__hyperspace.world.manifest._synthesized,
+    doors: window.__hyperspace.world.portals.length
+  }));
+  ok('hyperview: marked synthesized, links became doors', synth.s && synth.doors === 2, JSON.stringify(synth));
+  ok('hyperview: chip shows auto-world tag', await page.evaluate(() =>
+    /auto-world/.test(document.querySelector('#chip .origin').textContent)));
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: SHOTS + '/6-hyperview.png' });
+
+  // 10. Hyperview: unreachable site → honest fallback world (sandbox is offline, exercising full degradation)
+  await page.evaluate(() => { window.__hyperspace.goto('https://unreachable-host-e40412.example/'); });
+  ok('hyperview: unreachable page → honest placeholder world',
+    await waitWorld('unreachable-host-e40412.example', 90000));
+  ok('hyperview: placeholder flagged unreachable', await page.evaluate(() =>
+    !!window.__hyperspace.world.manifest._unreachable));
+
+  // 11. Hyperview deep link: boot straight into #view=<url>
+  await page.goto(DIST + '#view=' + encodeURIComponent(PAGE), { waitUntil: 'load' });
+  ok('hyperview: #view= deep link boots into the synthesized world', await waitWorld('The Voyage of the Beagle'));
+
   console.log('');
   if (problems.length) {
     console.log('Unexpected console/page errors:');

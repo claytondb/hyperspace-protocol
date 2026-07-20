@@ -544,7 +544,8 @@
     clearTimeout(veilTimer);
     setTimeout(function () { $('#veil').classList.remove('show'); }, 120);
     $('#chip .name').textContent = e.card.name;
-    $('#chip .origin').textContent = viewer.originLabel(e.href);
+    $('#chip .origin').textContent = viewer.originLabel(e.href) +
+      (e.manifest && e.manifest._synthesized ? ' · auto-world' : '');
     var bp = $('#chip .branch');
     if (e.branch) { bp.style.display = 'inline-block'; bp.textContent = '⑂ ' + e.branch; }
     else bp.style.display = 'none';
@@ -632,7 +633,9 @@
   $('#chip').addEventListener('click', openDrawer);
   $('#btn-go').addEventListener('click', function () {
     var v = $('#url-input').value.trim();
-    if (v) viewer.goto(v).catch(function () {});
+    if (!v) return;
+    if (!/^(https?|data|blob|world):/i.test(v)) v = 'https://' + v;
+    viewer.goto(v).catch(function () {});
   });
   $('#url-input').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') $('#btn-go').click();
@@ -678,10 +681,29 @@
     }
   });
 
-  /* boot: honor deep link (#world=…&branch=…), else the Atrium */
-  var boot = (location.hash.match(/world=([\w-]+)/) || [])[1];
-  var bootBranch = (location.hash.match(/branch=([\w-]+)/) || [])[1];
-  viewer.goto('world:' + (HS.registry[boot] ? boot : 'atrium') + (bootBranch ? '#branch=' + bootBranch : ''))
-    .catch(function () { viewer.goto('world:atrium'); });
+  /* Hyperview pedagogy: explain synthesized worlds on arrival */
+  viewer.on('worldchanged', function (e) {
+    var m = e.manifest;
+    if (!m || !m._synthesized) return;
+    setTimeout(function () {
+      if (m._unreachable) {
+        toast('That page couldn’t be fetched from inside a browser tab — this placeholder explains why (spec §7.1). A native spatial browser wouldn’t blink.', 5600);
+      } else {
+        toast('◈ <b>Auto-world:</b> generated live from the page’s own HTML — headings became panels, links became doors (spec §3.5)' +
+          (m._via && m._via !== 'direct' ? ' · fetched via public relay “' + m._via + '”' : '') + '.', 6400);
+      }
+    }, 2200);
+  });
+
+  /* boot: honor deep links — #view=<any URL> (Hyperview) or #world=…&branch=… — else the Atrium */
+  var bootView = (location.hash.match(/view=([^&]+)/) || [])[1];
+  if (bootView) {
+    viewer.goto(decodeURIComponent(bootView)).catch(function () { viewer.goto('world:atrium'); });
+  } else {
+    var boot = (location.hash.match(/world=([\w-]+)/) || [])[1];
+    var bootBranch = (location.hash.match(/branch=([\w-]+)/) || [])[1];
+    viewer.goto('world:' + (HS.registry[boot] ? boot : 'atrium') + (bootBranch ? '#branch=' + bootBranch : ''))
+      .catch(function () { viewer.goto('world:atrium'); });
+  }
 
 })();

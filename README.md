@@ -44,6 +44,19 @@ This repo's own [Pages site](https://claytondb.github.io/hyperspace-protocol/) d
 - **VR headset:** open that same URL in the headset browser (Quest Browser, visionOS Safari, Chrome on Android XR) and press **Enter VR**. Left stick walks, right stick snap-turns.
 - Deep links work: [`…#world=observatory&branch=beta`](https://claytondb.github.io/hyperspace-protocol/hyperspace-demo.html#world=observatory&branch=beta)
 
+### Hyperview: any site as a place, today
+
+You don't have to wait for the web to adopt the protocol. Paste **any URL** into the demo's
+◈ Worlds drawer (or use the launcher on the [landing page](https://claytondb.github.io/hyperspace-protocol/)),
+or deep-link it: [`…#view=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FWormhole`](https://claytondb.github.io/hyperspace-protocol/hyperspace-demo.html#view=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FWormhole).
+Pages that publish a `world.json` arrive natively; every other page gets a world **generated live from its
+own HTML** (spec §3.5) — headings become panels, images become framed pieces on easels, links become doors,
+and walking through a door synthesizes the *next* page. Browsing the web as rooms.
+
+Honesty note: a browser tab can't read cross-origin HTML by itself, so Hyperview hops through free public
+CORS relays (allorigins → corsproxy, configurable via `Hyperspace.corsProxies`) until spatial browsers do
+this natively. If a page can't be fetched at all, you land in an honest placeholder world that says so.
+
 Inside: the **Atrium** (hub, ghost travelers, a live flat-web kiosk), the **Flatland Gallery** (how 2D pages
 appear in space, plus the Atlas table), the **Causal Patch Observatory** (walk-on many-worlds branch pads,
 the observer-effect LOD toggle, a holographic card), and the **Reading Room** — generated at runtime from a
