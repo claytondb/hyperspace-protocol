@@ -177,6 +177,38 @@ const WORLD_NAME = `(() => {
   await page.goto(DIST + '#view=' + encodeURIComponent(PAGE), { waitUntil: 'load' });
   ok('hyperview: #view= deep link boots into the synthesized world', await waitWorld('The Voyage of the Beagle'));
 
+  // 12. Style transfer: theme-color + serif font carry into the synthesized world
+  const THEMED = 'data:text/html,' + encodeURIComponent('<!doctype html><html><head><title>y</title>' +
+    '<meta property="og:title" content="The Vermilion Gazette">' +
+    '<meta name="theme-color" content="#8b1e1e">' +
+    '<style>body { font-family: Georgia, "Times New Roman", serif; }</style>' +
+    '</head><body><main><h1>The Vermilion Gazette</h1>' +
+    '<p>' + 'All the news that fits in a room. This paper has strong opinions about typography and a deep red masthead that should tint the walls. '.repeat(2) + '</p>' +
+    '<h2>Local</h2><p>' + 'The town square was quieter than usual this morning, which the mayor attributed to everyone being somewhere else entirely for once. '.repeat(2) + '</p>' +
+    '</main></body></html>');
+  await page.evaluate((u) => { window.__hyperspace.goto(u); }, THEMED);
+  ok('style transfer: themed page synthesizes', await waitWorld('The Vermilion Gazette'));
+  const theme = await page.evaluate(() => {
+    const t = window.__hyperspace.world.manifest.generator.content.theme;
+    return t ? { mode: t.mode, accent: t.accent, serif: /Georgia/i.test(t.font) } : null;
+  });
+  ok('style transfer: dark red theme-color → dark mode + red accent',
+    theme && theme.mode === 'dark' && /^#[89ab]/i.test(theme.accent), JSON.stringify(theme));
+  ok('style transfer: serif typography detected', theme && theme.serif, theme && theme.serif ? 'Georgia stack' : '');
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: SHOTS + '/7-styled.png' });
+
+  // 13. Sparse-markup fallback: a <br><br> table-era page still yields panels
+  const SPARSE = 'data:text/html,' + encodeURIComponent('<html><head><title>Ancient Essay</title></head><body><table><tr><td>' +
+    '<font size="2">' + 'The first thing to understand about old webpages is that they contain no paragraph tags whatsoever and yet people somehow read them for decades without complaint. '.repeat(2) +
+    '<br><br>' + 'The second thing to understand is that a good parser refuses to be defeated by this, and mines the text itself for structure instead of surrendering to the markup. '.repeat(2) +
+    '<br><br>' + 'And the third thing, which is really the only thing, is that content outlives its container every single time, which is the whole reason the web still matters. '.repeat(2) +
+    '</font></td></tr></table></body></html>');
+  await page.evaluate((u) => { window.__hyperspace.goto(u); }, SPARSE);
+  ok('sparse fallback: table-era page synthesizes', await waitWorld('Ancient Essay'));
+  const mined = await page.evaluate(() => window.__hyperspace.world.manifest.generator.content.sections.length);
+  ok('sparse fallback: text mined into panels', mined >= 2, mined + ' sections');
+
   console.log('');
   if (problems.length) {
     console.log('Unexpected console/page errors:');

@@ -4468,6 +4468,10 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
   function parseHTML(html, baseUrl) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
 
+    // capture style text for font sniffing BEFORE stripping non-content
+    var styleCss = '';
+    Array.prototype.forEach.call(doc.querySelectorAll('style'), function (s) { styleCss += (s.textContent || '').slice(0, 30000); });
+
     // strip non-content before extraction
     Array.prototype.forEach.call(doc.querySelectorAll('script,style,noscript,template,svg,iframe'), function (n) { n.remove(); });
     var NOISE = 'nav,footer,aside,[role=navigation],[role=banner],[role=contentinfo],[aria-hidden=true]';
@@ -4524,7 +4528,58 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
       seen[abs] = 1;
       links.push({ href: abs, title: text.slice(0, 60) });
     });
-    return { title: title, byline: byline, sections: sections, links: links, og: og };
+
+    // Sparse-markup fallback (table-era pages, <br><br> essays, link lists):
+    // if <p> extraction found almost nothing, mine the raw text instead.
+    var totalParas = sections.reduce(function (n, s) { return n + s.paragraphs.length; }, 0);
+    if (totalParas < 3) {
+      var raw = (root.textContent || '').replace(/[ \t]+/g, ' ');
+      var chunks = raw.split(/\n\s*\n+/).map(function (t) { return t.replace(/\s+/g, ' ').trim(); })
+        .filter(function (t) { return t.length >= 80; });
+      if (chunks.length < 2) { // no blank-line structure either: slice sentence groups
+        var flat = raw.replace(/\s+/g, ' ').trim(), out = [], i2 = 0;
+        while (i2 < flat.length && out.length < 8) {
+          var end = flat.lastIndexOf('. ', i2 + 480);
+          if (end <= i2) end = Math.min(i2 + 480, flat.length);
+          var piece = flat.slice(i2, end + 1).trim();
+          if (piece.length >= 80) out.push(piece);
+          i2 = end + 1;
+        }
+        chunks = out;
+      }
+      if (chunks.length >= 2) {
+        var mined = [];
+        chunks.slice(0, 8).forEach(function (t, i3) {
+          mined.push({ heading: i3 === 0 ? '' : '· ' + (i3 + 1), paragraphs: [t.slice(0, 700)], images: [] });
+        });
+        // keep any images the DOM pass did find
+        var oldImgs = sections.reduce(function (acc, s) { return acc.concat(s.images); }, []);
+        if (oldImgs.length && mined[0]) mined[0].images = oldImgs.slice(0, 2);
+        sections = mined;
+      }
+    }
+
+    // Site identity signals for style transfer (icons, fonts)
+    var icons = [];
+    Array.prototype.forEach.call(doc.querySelectorAll('link[rel~="apple-touch-icon"],link[rel~="icon"]'), function (l) {
+      var hrefI = l.getAttribute('href');
+      if (!hrefI || /\.svg(\?|$)/i.test(hrefI)) return;
+      var sz = parseInt((l.getAttribute('sizes') || '0').split('x')[0], 10) || (/apple-touch/i.test(l.getAttribute('rel')) ? 180 : 32);
+      icons.push({ href: resolveUrl(hrefI, baseUrl), size: sz });
+    });
+    icons.sort(function (a, b) { return b.size - a.size; });
+
+    var ffm = styleCss.match(/font-family\s*:\s*([^;}{]+)/i);
+    var fontLinks = [];
+    Array.prototype.forEach.call(doc.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis"]'), function (l) {
+      var hrefF = l.getAttribute('href');
+      if (hrefF && fontLinks.length < 2) fontLinks.push(resolveUrl(hrefF, baseUrl));
+    });
+
+    return {
+      title: title, byline: byline, sections: sections, links: links, og: og,
+      icons: icons, fontFamilyRaw: ffm ? ffm[1].trim() : '', fontLinks: fontLinks
+    };
   }
 
   /* ─────────────── Hyperview: any URL → a world (spec §3.5 fallback synthesis) ─────────────── */
@@ -4538,6 +4593,151 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
   }
   function hostnameOf(url) {
     try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return String(url).slice(0, 40); }
+  }
+
+  /* ── style transfer: color, palette, and font extraction ── */
+
+  function cssToRgb(color) { // robust CSS-color → [r,g,b] via canvas
+    try {
+      var c = makeCanvas(1, 1), x = c.getContext('2d');
+      x.fillStyle = '#000'; x.fillStyle = color; x.fillRect(0, 0, 1, 1);
+      var d = x.getImageData(0, 0, 1, 1).data;
+      return [d[0], d[1], d[2]];
+    } catch (e) { return null; }
+  }
+  function rgbHex(r) { return '#' + r.map(function (v) { return ('0' + Math.round(clamp(v, 0, 255)).toString(16)).slice(-2); }).join(''); }
+  function rgbLum(r) { return (0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2]) / 255; }
+  function rgbSat(r) {
+    var mx = Math.max(r[0], r[1], r[2]), mn = Math.min(r[0], r[1], r[2]);
+    return mx === 0 ? 0 : (mx - mn) / mx;
+  }
+  function mix(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; }
+
+  // Dedicated image CDN proxy (free, CORS-open, resizes) — the reliable texture path.
+  function weservUrl(u, w) {
+    return 'https://images.weserv.nl/?url=' + encodeURIComponent(u.replace(/^https?:\/\//i, '')) + '&w=' + (w || 1024);
+  }
+  // Candidate URLs for loading a cross-origin image as a texture, most-direct first.
+  function imageCandidates(u, viaName) {
+    var out = [u, weservUrl(u)];
+    for (var i = 0; i < corsProxies.length; i++) {
+      if (corsProxies[i].name === viaName && viaName !== 'direct') out.push(corsProxies[i].wrap(u));
+    }
+    return out;
+  }
+  // Load an HTMLImageElement trying candidates in order.
+  function loadImage(cands, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var i = 0;
+      var timer = setTimeout(function () { reject(new Error('image timeout')); }, timeoutMs || 8000);
+      function next() {
+        if (i >= cands.length) { clearTimeout(timer); return reject(new Error('image unreachable')); }
+        var img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function () { clearTimeout(timer); resolve(img); };
+        img.onerror = function () { next(); };
+        img.src = cands[i++];
+      }
+      next();
+    });
+  }
+  // Sample a page image for its palette: { avg, accent, lum }
+  function samplePalette(cands, timeoutMs) {
+    return loadImage(cands, timeoutMs).then(function (img) {
+      var N = 24, c = makeCanvas(N, N), x = c.getContext('2d');
+      x.drawImage(img, 0, 0, N, N);
+      var d = x.getImageData(0, 0, N, N).data;
+      var sum = [0, 0, 0], buckets = [];
+      for (var b = 0; b < 12; b++) buckets.push({ w: 0, c: [0, 0, 0] });
+      for (var i = 0; i < d.length; i += 4) {
+        var p = [d[i], d[i + 1], d[i + 2]];
+        sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2];
+        var mx = Math.max(p[0], p[1], p[2]), mn = Math.min(p[0], p[1], p[2]);
+        var s = mx === 0 ? 0 : (mx - mn) / mx, v = mx / 255;
+        if (s < 0.18 || v < 0.18) continue; // grays don't vote for accent
+        var h;
+        if (mx === mn) h = 0;
+        else if (mx === p[0]) h = ((p[1] - p[2]) / (mx - mn)) % 6;
+        else if (mx === p[1]) h = (p[2] - p[0]) / (mx - mn) + 2;
+        else h = (p[0] - p[1]) / (mx - mn) + 4;
+        var bk = buckets[((Math.round(h * 2) % 12) + 12) % 12];
+        var w = s * v;
+        bk.w += w; bk.c[0] += p[0] * w; bk.c[1] += p[1] * w; bk.c[2] += p[2] * w;
+      }
+      var n = d.length / 4;
+      var avg = [sum[0] / n, sum[1] / n, sum[2] / n];
+      var best = buckets.reduce(function (a, b2) { return b2.w > a.w ? b2 : a; }, buckets[0]);
+      var accent = best.w > 2 ? [best.c[0] / best.w, best.c[1] / best.w, best.c[2] / best.w] : null;
+      return { avg: avg, accent: accent, lum: rgbLum(avg) };
+    });
+  }
+
+  var SANS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  var SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", serif';
+  var MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+
+  // Build the world's visual identity from the page's own signals.
+  // Returns a promise; never rejects (falls back to a pleasant default).
+  function deriveTheme(url, content, viaName) {
+    var og = content.og || {};
+    var host = hostnameOf(url);
+
+    // typography: the site's Google Fonts if declared, else serif/mono/sans class
+    var font = SANS, fontName = null;
+    var raw = (content.fontFamilyRaw || '').replace(/sans-serif/ig, '');
+    if (/mono|courier|consolas|menlo/i.test(raw)) font = MONO;
+    else if (/serif|georgia|times|garamond|merriweather|playfair|lora|charter|source serif/i.test(raw)) font = SERIF;
+    if (content.fontLinks && content.fontLinks.length && typeof document !== 'undefined') {
+      var m2 = content.fontLinks[0].match(/family=([^:&]+)/);
+      if (m2) {
+        fontName = decodeURIComponent(m2[1]).replace(/\+/g, ' ');
+        if (!document.querySelector('link[data-hyperfont="' + fontName + '"]')) {
+          var lk = document.createElement('link');
+          lk.rel = 'stylesheet'; lk.href = content.fontLinks[0];
+          lk.setAttribute('data-hyperfont', fontName);
+          document.head.appendChild(lk);
+        }
+        font = '"' + fontName + '", ' + font;
+      }
+    }
+
+    var themeRgb = og.themeColor ? cssToRgb(og.themeColor) : null;
+    if (themeRgb && rgbLum(themeRgb) > 0.97 && rgbSat(themeRgb) < 0.05) themeRgb = null; // pure white says nothing
+
+    var paletteP = og.image
+      ? samplePalette(imageCandidates(resolveUrl(og.image, url), viaName), 3500).catch(function () { return null; })
+      : Promise.resolve(null);
+    var fontP = fontName && typeof document !== 'undefined' && document.fonts && document.fonts.load
+      ? Promise.race([
+          Promise.all([document.fonts.load('400 32px "' + fontName + '"'), document.fonts.load('600 32px "' + fontName + '"')]),
+          new Promise(function (res) { setTimeout(res, 1500); })
+        ]).catch(function () {})
+      : Promise.resolve();
+
+    return Promise.all([paletteP, fontP]).then(function (rr) {
+      var pal = rr[0];
+      var accentRgb =
+        (themeRgb && rgbSat(themeRgb) > 0.22 && themeRgb) ||
+        (pal && pal.accent) ||
+        themeRgb ||
+        cssToRgb(colorFromString(host)) || [90, 120, 160];
+      var light = themeRgb ? rgbLum(themeRgb) > 0.55 : (pal ? pal.lum > 0.45 : true); // the web defaults to light
+      var deep = mix(accentRgb, [8, 10, 16], light ? 0.55 : 0.72);
+      return {
+        mode: light ? 'light' : 'dark',
+        accent: rgbHex(accentRgb),
+        deep: rgbHex(deep),
+        sky: [rgbHex(mix(deep, [4, 5, 9], 0.5)), rgbHex(deep), rgbHex(mix(accentRgb, light ? [235, 238, 244] : [40, 40, 56], 0.72))],
+        paper: light ? rgbHex(mix([250, 249, 246], accentRgb, 0.045)) : rgbHex(mix([26, 22, 18], accentRgb, 0.12)),
+        ink: light ? '#232833' : '#ece4d6',
+        soft: light ? rgbHex(mix([255, 255, 255], accentRgb, 0.14)) : rgbHex(mix([40, 34, 26], accentRgb, 0.2)),
+        wall: light ? rgbHex(mix([238, 235, 228], accentRgb, 0.07)) : rgbHex(mix([36, 28, 20], accentRgb, 0.16)),
+        floorBase: light ? rgbHex(mix([210, 205, 196], accentRgb, 0.08)) : '#20180f',
+        font: font,
+        sigil: content.icons && content.icons[0] ? content.icons[0].href : null,
+        hero: og.image ? resolveUrl(og.image, url) : null
+      };
+    });
   }
 
   // Public CORS relays, tried in order after a direct attempt. Browsers cannot read
@@ -4579,41 +4779,41 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
     return attempt();
   }
 
-  // Build a world manifest from a fetched page (spec §3.5).
+  // Build a world manifest from a fetched page (spec §3.5). Resolves async because
+  // it samples the page's own imagery/fonts to carry the site's identity into space.
   function synthesize(url, html, opts) {
     opts = opts || {};
     var content = parseHTML(html, url);
     var og = content.og || {};
     var host = hostnameOf(url);
-    // textures need CORS headers — route them through the relay that worked
-    if (opts.wrap) {
-      content.sections.forEach(function (s) {
-        s.images = (s.images || []).map(function (u) { return opts.wrap(u); });
-      });
-    }
+    var via = opts.via || 'direct';
     var desc = og.description ||
       (content.sections[0] && content.sections[0].paragraphs[0] || '').slice(0, 180) ||
       'Auto-generated from this page’s HTML.';
-    return {
-      hyperspace: '0.1',
-      name: (og.title || content.title || host).slice(0, 80),
-      description: desc,
-      card: { color: colorFromString(host), image: og.image || undefined },
-      generator: { name: 'hyperspace:reading-room', seed: 0, content: content },
-      environment: {
-        sky: { type: 'gradient', colors: ['#160f08', '#2e1f10', '#584022'] },
-        fog: { color: '#20150a', near: 12, far: 55 },
-        light: { preset: 'dusk' }
-      },
-      spawn: [{ id: 'default', position: [0, 0, 4.5], yaw: 0 }],
-      branches: { policy: 'solo' },
-      comfort: { motion: 'calm', flashing: false },
-      links: { flat: url },
-      _synthesized: true,
-      _via: opts.via || 'direct',
-      _href: url,
-      _base: url
-    };
+    return deriveTheme(url, content, via).then(function (theme) {
+      content.theme = theme;
+      var light = theme.mode === 'light';
+      return {
+        hyperspace: '0.1',
+        name: (og.title || content.title || host).slice(0, 80),
+        description: desc,
+        card: { color: theme.deep, image: og.image ? resolveUrl(og.image, url) : undefined },
+        generator: { name: 'hyperspace:reading-room', seed: 0, content: content },
+        environment: {
+          sky: { type: 'gradient', colors: light ? [theme.sky[2], theme.paper, '#ffffff'].reverse() : theme.sky },
+          fog: light ? { color: theme.sky[2], near: 18, far: 70 } : { color: theme.sky[0], near: 12, far: 55 },
+          light: { preset: light ? 'day' : 'dusk' }
+        },
+        spawn: [{ id: 'default', position: [0, 0, 4.5], yaw: 0 }],
+        branches: { policy: 'solo' },
+        comfort: { motion: 'calm', flashing: false },
+        links: { flat: url },
+        _synthesized: true,
+        _via: via,
+        _href: url,
+        _base: url
+      };
+    });
   }
 
   // When a page cannot be fetched at all, still land somewhere honest.
@@ -4638,13 +4838,13 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
     };
   }
 
-  // JSON world, HTML page, or neither?
-  function sniffWorld(text, href, base, via, wrap) {
+  // JSON world, HTML page, or neither? (Always resolves a promise.)
+  function sniffWorld(text, href, base, via) {
     var trimmed = text.replace(/^﻿/, '').trim();
     if (trimmed[0] === '{' || trimmed[0] === '[') {
       try {
         var j = JSON.parse(trimmed);
-        if (j && j.hyperspace) return { manifest: j, href: href, base: base };
+        if (j && j.hyperspace) return Promise.resolve({ manifest: j, href: href, base: base });
         // JSON but not a world — fall through to error
         throw new Error('URL returned JSON that is not a world manifest (no "hyperspace" member)');
       } catch (e) {
@@ -4653,7 +4853,8 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
       }
     }
     if (/<[a-z!]/i.test(trimmed)) {
-      return { manifest: synthesize(href.split('#')[0], text, { via: via, wrap: wrap }), href: href, base: base };
+      return synthesize(href.split('#')[0], text, { via: via })
+        .then(function (man) { return { manifest: man, href: href, base: base }; });
     }
     throw new Error('URL is neither a world manifest nor an HTML page');
   }
@@ -4727,9 +4928,10 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
     H.textPanel = function (opts) {
       var W = 1024, pad = 56;
       var c = makeCanvas(W, 8), ctx = c.getContext('2d');
-      var titleFont = '600 52px system-ui, -apple-system, Segoe UI, sans-serif';
-      var bodyFont = '400 33px system-ui, -apple-system, Segoe UI, sans-serif';
-      var headFont = '600 38px system-ui, -apple-system, Segoe UI, sans-serif';
+      var fam = opts.font || 'system-ui, -apple-system, Segoe UI, sans-serif';
+      var titleFont = '600 52px ' + fam;
+      var bodyFont = '400 33px ' + fam;
+      var headFont = '600 38px ' + fam;
       // measure pass
       var lines = [], y = pad;
       function measure(text, font, lh, color, gapAfter) {
@@ -4841,27 +5043,72 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
   };
 
   // hyperspace:reading-room — any document becomes a room (spec §5.3, §7.3).
+  // When the content carries a theme (Hyperview style transfer), the room wears
+  // the source site's colors, typography, imagery and sigil.
   generators['hyperspace:reading-room'] = function (ctx) {
     var m = ctx.manifest, H = ctx.H;
     var content = m.generator.params.content || m.generator.content ||
       { title: localized(m.name), sections: [{ heading: '', paragraphs: [localized(m.description) || 'This page had no readable content.'] }], links: [] };
+    var T = content.theme || null;
+    var light = T && T.mode === 'light';
+    // panel style: themed, or the kit's warm default
+    var P = T ? {
+      bg: T.paper, border: T.accent + '88', accent: light ? rgbHex(mix(cssToRgb(T.accent) || [120, 90, 40], [30, 34, 44], 0.35)) : T.accent,
+      ink: T.ink, titleColor: light ? T.ink : '#f6efe2', font: T.font
+    } : {
+      bg: 'rgba(52,36,17,0.96)', border: 'rgba(255,196,110,0.45)', accent: '#ffcf87',
+      ink: '#eddcc2', titleColor: '#ffedd2', font: null
+    };
+    var wallColor = T ? T.wall : '#2b2013';
+    var floorBase = T ? T.floorBase : '#20180f';
+    var lampColor = T ? T.accent : '#ffc46e';
+
     var R = 8.4;
     ctx.boundsRadius = R - 0.7;
-    H.ground(R, { base: '#20180f', ring: 'rgba(255,196,110,0.10)', rings: 3 });
+    H.ground(R, { base: floorBase, ring: T ? T.accent + '22' : 'rgba(255,196,110,0.10)', rings: 3 });
     // rug
-    var rug = H.cyl(1.9, 1.9, 0.02, { color: '#1c0f06', roughness: 1, metalness: 0 }, [0, 0.011, 0], 0, 48);
+    var rug = H.cyl(1.9, 1.9, 0.02, { color: T ? T.deep : '#1c0f06', roughness: 1, metalness: 0 }, [0, 0.011, 0], 0, 48);
     rug.userData.hyperAlt = 'A round rug at the center of the reading room.';
 
     // Walls: low cylinder shell (open top)
     var wall = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.4, R + 0.4, 4.6, 48, 1, true),
-      H.mat({ color: '#2b2013', roughness: 0.95 }));
+      H.mat({ color: wallColor, roughness: 0.95 }));
     wall.material.side = THREE.BackSide; wall.position.y = 2.3; H.add(wall);
 
     // Title frieze over the "hearth" (at -Z)
-    var frieze = H.textPanel({ title: content.title, body: content.byline ? [content.byline] : [], width: 4.1, accent: '#ffc46e', bg: 'rgba(56,38,18,0.97)', border: 'rgba(255,196,110,0.55)', titleColor: '#ffedd2', alt: 'Title: ' + content.title });
+    var frieze = H.textPanel({ title: content.title, body: content.byline ? [content.byline] : [], width: 4.1, accent: P.accent, bg: T ? P.bg : 'rgba(56,38,18,0.97)', border: P.border, titleColor: P.titleColor, bodyColor: P.ink, font: P.font, alt: 'Title: ' + content.title });
     frieze.position.set(0, 2.6, -R + 0.55); H.add(frieze);
-    var hearth = H.box(2.8, 1.15, 0.5, { color: '#241a10', emissive: '#ff9a3d', emissiveIntensity: 0.55 }, [0, 0.575, -R + 0.35]);
+    var hearth = H.box(2.8, 1.15, 0.5, { color: T ? T.deep : '#241a10', emissive: T ? T.accent : '#ff9a3d', emissiveIntensity: light ? 0.35 : 0.55 }, [0, 0.575, -R + 0.35]);
     hearth.userData.hyperAlt = 'A warm hearth below the title.';
+
+    // The site's sigil (its own icon) hangs over the hearth
+    if (T && T.sigil) {
+      var sigFrame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.05), H.mat({ color: T.deep, roughness: 0.4, metalness: 0.4 }));
+      sigFrame.position.set(-2.75, 2.35, -R + 0.42);
+      sigFrame.visible = false;
+      var sigMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      var sig = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52), sigMat);
+      sig.position.z = 0.032; sigFrame.add(sig);
+      ctx.group.add(sigFrame);
+      loadImage(imageCandidates(T.sigil, m._via), 8000).then(function (img) {
+        var tex = new THREE.Texture(img); tex.needsUpdate = true; tex.encoding = THREE.sRGBEncoding;
+        sigMat.map = tex; sigMat.needsUpdate = true; sigFrame.visible = true;
+      }).catch(function () {});
+    }
+    // The page's lead image (og:image) mounted wide above the frieze
+    if (T && T.hero) {
+      var heroFrame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.42, 0.06), H.mat({ color: T.deep, roughness: 0.45, metalness: 0.35 }));
+      heroFrame.position.set(0, 3.85, -R + 0.38);
+      heroFrame.visible = false;
+      var heroMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      var hero = new THREE.Mesh(new THREE.PlaneGeometry(2.36, 1.28), heroMat);
+      hero.position.z = 0.036; heroFrame.add(hero);
+      ctx.group.add(heroFrame);
+      loadImage(imageCandidates(T.hero, m._via), 9000).then(function (img) {
+        var tex = new THREE.Texture(img); tex.needsUpdate = true; tex.encoding = THREE.sRGBEncoding;
+        heroMat.map = tex; heroMat.needsUpdate = true; heroFrame.visible = true;
+      }).catch(function () {});
+    }
 
     // Sections as wall panels, clockwise in reading order
     var secs = (content.sections || []).slice(0, 9);
@@ -4873,8 +5120,8 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
       var panel = H.textPanel({
         heading: s.heading || (i === 0 ? 'Introduction' : 'Section ' + (i + 1)),
         body: body ? [body] : [],
-        width: 2.5, accent: '#ffcf87', bg: 'rgba(52,36,17,0.96)', border: 'rgba(255,196,110,0.45)',
-        bodyColor: '#eddcc2',
+        width: 2.5, accent: P.accent, bg: P.bg, border: P.border,
+        bodyColor: P.ink, font: P.font,
         footer: (i + 1) + ' / ' + secs.length,
         alt: 'Section: ' + (s.heading || i + 1)
       });
@@ -4890,7 +5137,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
       // Register as real portals so the core builds trust UI for them
       m.portals.push({
         id: 'door-' + i, href: l.href, title: l.title, shape: 'door',
-        position: null, size: [1.1, 2.2]
+        position: null, size: [1.1, 2.2], color: T ? T.accent : undefined
       });
     });
     // (positions resolved by the auto-ring in a second normalize pass below)
@@ -4901,12 +5148,11 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
       p.yaw = a * 180 / Math.PI + 180;
     });
 
-    // The page's images become framed pieces on easels (loaded lazily; hidden on failure)
+    // The page's images become framed pieces on easels. Each tries a cascade of
+    // sources (direct → image CDN → the page's relay) and pops in only on success.
     var imgs = [];
-    (content.sections || []).forEach(function (s) { (s.images || []).forEach(function (u) { if (imgs.length < 4) imgs.push(u); }); });
-    if (imgs.length && typeof THREE.TextureLoader !== 'undefined') {
-      var tl = new THREE.TextureLoader();
-      tl.crossOrigin = 'anonymous';
+    (content.sections || []).forEach(function (s) { (s.images || []).forEach(function (u) { if (imgs.length < 4 && u !== (T && T.hero)) imgs.push(u); }); });
+    if (imgs.length) {
       var slots = [Math.PI * 0.62, Math.PI * 1.38, Math.PI * 0.88, Math.PI * 1.12];
       imgs.forEach(function (src, i) {
         var a = slots[i % slots.length];
@@ -4915,31 +5161,33 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
         easel.position.set(ex, 0, ez);
         easel.lookAt(0, 0, 0);
         easel.visible = false; // pops in only if the image actually loads
-        var leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.6, 8), H.mat({ color: '#3a2a18' }));
+        var legMat = { color: T ? T.deep : '#3a2a18' };
+        var leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.6, 8), H.mat(legMat));
         leg1.position.set(-0.3, 0.8, 0.08); leg1.rotation.z = 0.16; easel.add(leg1);
         var leg2 = leg1.clone(); leg2.position.x = 0.3; leg2.rotation.z = -0.16; easel.add(leg2);
         var leg3 = leg1.clone(); leg3.position.set(0, 0.8, -0.16); leg3.rotation.z = 0; leg3.rotation.x = -0.2; easel.add(leg3);
-        var frame = new THREE.Mesh(new THREE.BoxGeometry(1.34, 1.06, 0.05), H.mat({ color: '#241a10', roughness: 0.5 }));
+        var frame = new THREE.Mesh(new THREE.BoxGeometry(1.34, 1.06, 0.05), H.mat({ color: T ? T.deep : '#241a10', roughness: 0.5 }));
         frame.position.set(0, 1.28, 0.1); frame.rotation.x = -0.09; easel.add(frame);
         var mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
         var pic = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.94), mat);
         pic.position.z = 0.032; frame.add(pic);
         ctx.group.add(easel);
-        tl.load(src, function (tex) {
-          tex.encoding = THREE.sRGBEncoding;
+        loadImage(imageCandidates(src, m._via), 10000).then(function (img) {
+          var tex = new THREE.Texture(img); tex.needsUpdate = true;
+          tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
           mat.map = tex; mat.needsUpdate = true;
-          if (tex.image && tex.image.width) {
-            var ar = tex.image.height / tex.image.width;
+          if (img.width) {
+            var ar = img.height / img.width;
             pic.scale.y = clamp(ar / (0.94 / 1.22), 0.6, 1.5);
           }
           easel.visible = true;
-        }, undefined, function () { /* unreachable image: easel stays hidden */ });
+        }).catch(function () { /* unreachable image: easel stays hidden */ });
       });
     }
 
     // Reading lamps
-    H.lamp([-3, 0, 2.4], '#ffc46e'); H.lamp([3, 0, 2.4], '#ffc46e');
-    H.lamp([-2.6, 0, -5.6], '#ffc46e'); H.lamp([2.6, 0, -5.6], '#ffc46e');
+    H.lamp([-3, 0, 2.4], lampColor); H.lamp([3, 0, 2.4], lampColor);
+    H.lamp([-2.6, 0, -5.6], lampColor); H.lamp([2.6, 0, -5.6], lampColor);
   };
 
   // hyperspace:gallery — hangs a page's media in a hall.
@@ -5120,14 +5368,12 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
     // data: URLs — no CORS, fetch directly and sniff JSON-vs-HTML
     if (/^(data|blob):/i.test(clean)) {
       return fetch(clean).then(function (r) { return r.text(); })
-        .then(function (text) { return sniffWorld(text, href, clean, 'direct', null); });
+        .then(function (text) { return sniffWorld(text, href, clean, 'direct'); });
     }
     // http(s): native world.json if the site has one; otherwise synthesize a world
     // from the page's own HTML (spec §3.5), via CORS relays when the browser must.
     return fetchPage(clean)
-      .then(function (res) {
-        return sniffWorld(res.text, href, clean, res.via, res.via === 'direct' ? null : res.wrap);
-      })
+      .then(function (res) { return sniffWorld(res.text, href, clean, res.via); })
       .catch(function (err) {
         if (/world manifest|neither/.test(err.message)) throw err; // real content-type errors surface
         return { manifest: unreachableWorld(clean, err.message), href: href, base: clean };

@@ -50,8 +50,11 @@ You don't have to wait for the web to adopt the protocol. Paste **any URL** into
 ◈ Worlds drawer (or use the launcher on the [landing page](https://claytondb.github.io/hyperspace-protocol/)),
 or deep-link it: [`…#view=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FWormhole`](https://claytondb.github.io/hyperspace-protocol/hyperspace-demo.html#view=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FWormhole).
 Pages that publish a `world.json` arrive natively; every other page gets a world **generated live from its
-own HTML** (spec §3.5) — headings become panels, images become framed pieces on easels, links become doors,
-and walking through a door synthesizes the *next* page. Browsing the web as rooms.
+own HTML** (spec §3.5) — and it arrives **wearing the site's identity**: theme-color and og-image palette
+tint the room (light sites get light rooms), the site's icon hangs as a sigil by the hearth, its typography
+(including its Google Fonts, loaded live) styles the panels, its images become framed pieces on easels,
+headings become walls of text, and links become doors — walking through one synthesizes the *next* page.
+Browsing the web as rooms.
 
 Honesty note: a browser tab can't read cross-origin HTML by itself, so Hyperview hops through free public
 CORS relays (allorigins → corsproxy, configurable via `Hyperspace.corsProxies`) until spatial browsers do
